@@ -44,7 +44,7 @@ button:disabled{opacity:.4}
 .row{display:flex;gap:6px}.row .primary{flex:1}
 #history{left:50%;top:60px;transform:translateX(-50%);width:min(420px,90vw);max-height:calc(100% - 100px);overflow:auto;font-size:12px}
 #history table{width:100%;border-collapse:collapse;margin:6px 0}#history td,#history th{padding:3px;text-align:left;border-bottom:1px solid #ffffff14}
-#help{position:fixed;right:12px;bottom:8px;font-size:11px;opacity:.55;max-width:40vw;text-align:right}
+#help{display:none}
 @media (max-height:500px){
   header#hud-top{padding:4px 8px}.brand{display:none}
   #phase{top:40px}
@@ -83,7 +83,7 @@ button.tiny{padding:2px 6px;font-size:11px}
 #routes-btn[hidden]{display:none}
 #bars .fill.bad{background:#ff4d4d}
 .setting{display:block;margin:8px 0;font-size:12px}
-#help{bottom:112px}
+#help{bottom:10px}
 /* phone landscape: slim left rail */
 @media (max-height:500px){
   #presnap.dock{left:6px;top:46px;bottom:26px;transform:none;flex-direction:column;align-items:stretch;justify-content:flex-start;width:118px;max-width:none;padding:6px;gap:6px;overflow:auto}
@@ -191,7 +191,7 @@ button.tiny{padding:2px 6px;font-size:11px}
 #presnap .pop .pdesc{font-size:11px;opacity:.8;max-width:520px}
 #presnap .choice.prot.selected{background:#3ee08fdd;color:#06200f;border-color:#3ee08f}
 #hud-top .qt{padding:4px 8px;font-size:11px;opacity:.75}#hud-top .qt.on{background:#3ee08f33;border-color:#3ee08f;color:#bff5d9;opacity:1}
-#help{bottom:92px}
+#help{bottom:10px}
 #routes-btn{bottom:10px}
 @media (max-height:500px){
   #presnap.bubbles{left:auto;right:84px;transform:none;bottom:6px;align-items:flex-end}
@@ -227,7 +227,7 @@ button.tiny{padding:2px 6px;font-size:11px}
 #next-btn.pressed,#next-btn:active{transform:scale(.95);filter:brightness(1.25)}
 
 /* v9 result caption */
-#caption{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:40;pointer-events:none;text-align:center;font-weight:900;letter-spacing:4px;
+#caption{position:fixed;left:calc((100% - min(400px,50vw)) / 2);top:30%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;text-align:center;font-weight:900;letter-spacing:4px;
   font-size:clamp(34px,8vw,84px);line-height:1;color:#fff;text-shadow:0 4px 0 #0006,0 0 30px currentColor;-webkit-text-stroke:1px #0005}
 #caption[hidden]{display:none}
 #caption i{display:block;font-style:normal;font-size:.36em;letter-spacing:3px;margin-top:8px;opacity:.95}
@@ -277,10 +277,18 @@ button.tiny{padding:2px 6px;font-size:11px}
 #res-extra .seen{min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.45}
 @media (max-height:430px){#res-extra{grid-template-columns:56px minmax(0,1fr)}#res-extra .rwrap,#res-extra .pi-sring{width:56px;height:56px}}
 
-/* v12 Just read — hide prediction bubbles; keep SNAP + routes */
+/* v15 default: mental reps — hide prediction bubbles unless quiz mode is on */
 #presnap.just-read #b-cov,#presnap.just-read #b-prot,#presnap.just-read #b-aud{display:none!important}
 #presnap.just-read .pop{display:none!important}
 #presnap.just-read.bubbles{justify-content:center}
+body:not(.quiz-on) #q-det{display:none}
+#pad-chip{font-size:11px;font-weight:800;letter-spacing:.04em;background:#0b1520cc;border:1px solid #3ee08f66;color:#bff5d9;padding:3px 8px;border-radius:999px}
+#pad-chip[hidden]{display:none}
+header#hud-top{background:linear-gradient(#02060dcc,#0000);backdrop-filter:none}
+.brand{letter-spacing:.16em}
+#result{background:#071018f2;border-color:#3ee08f33}
+.badge .n{min-width:26px;height:26px;border-radius:13px;font-size:12px;box-shadow:0 0 0 2px #0008,0 4px 10px #0008}
+#presnap.just-read .bubble.snap{min-width:92px;height:58px;font-size:13px}
 /* PWA: keep edge controls clear of the notch / home indicator in installed (standalone) landscape.
    Each max() keeps the existing value, so layouts without safe-area insets (desktop, most browsers) are unchanged. */
 header#hud-top{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}

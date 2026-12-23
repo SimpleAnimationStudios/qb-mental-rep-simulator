@@ -9,6 +9,7 @@
   const D = root.QBData || req('./data.js'), E = root.QBEngine || req('./engine.js');
   const Prot = root.QBProt || req('./protections.js'), Run = root.QBRun || req('./runplay.js');
   const Reads = root.QBReads || req('./reads.js');
+  const Open = root.QBOpen || req('./openness.js');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const VAR = Object.fromEntries(D.VARIANTS.map((v) => [v.id, v]));
   const FAM = Object.fromEntries(D.PRESSURE_FAMILIES.map((f) => [f.id, f]));
@@ -112,7 +113,9 @@
       coach = `${v.why} ${play.coaching || ''}`;
     } else {
       const ti = sim.throwInfo, cr = correctRead(sim); correct = cr.correct;
-      const readOk = !!ti && ti.id === cr.correct;
+      const live = Open ? Open.gradeThrow(sim, cr) : { readOk: !!ti && ti.id === cr.correct, why: '', sepCatch: res.sepAtCatch, textbook: cr.correct };
+      // v15: live openness decides the read. Textbook primary is coaching context, never a penalty for a wide-open throw.
+      const readOk = !!live.readOk;
       const rp = ti ? sim.offense.find((p) => p.id === ti.id) : null, readN = rp ? rp.read : -1;
       const time = ti ? ti.time : sim.t, late = ti ? time - cr.ideal : 99;
       const pp = protectionPart(sim, ctx.protTable);
@@ -131,19 +134,26 @@
         max = { 'Coverage ID': 20, 'Pressure ID': 10, 'Protection': 10, 'Read': 25, 'Timing': 15, 'Outcome': 20 };
       }
       if (pp) lines.push([pp.ok, pp.line]);
-      lines.push([readOk, ti ? `Read: threw to <b>${ti.id}</b> (${readN >= 0 ? ['1st', '2nd', '3rd', 'check-down', '5th'][Math.min(4, readN)] + ' read' : rp && rp.kept ? 'not in progression — kept in to block, released as a checkdown' : 'not in progression'}); best was <b>${cr.correct}</b>${cr.hot ? ' (HOT — blitz beat the protection)' : ''}` : `Read: no throw — best was <b>${cr.correct}</b>`]);
-      lines.push([parts.Timing >= 10, ti ? `Timing: <b>${time.toFixed(2)}s</b> (on-time ≈ ${cr.ideal.toFixed(1)}s, ${late > 0 ? '+' : ''}${late.toFixed(2)}s)` : res.type === 'sack' ? `Sacked at ${sim.t.toFixed(1)}s${res.sackBy ? ' by the ' + who(sim, res.sackBy) + ' (' + res.sackMove + ')' : ''}` : 'No throw']);
+      const sepC = live.sepCatch != null ? live.sepCatch : (res.sepAtCatch || 0);
+      const bookNote = cr.correct ? ` textbook #1 vs this look is ${cr.correct}` : '';
+      if (ti) {
+        if (readOk && ti.id !== cr.correct) lines.push([true, `Read: threw to <b>${ti.id}</b> — ${live.why || 'open'}.${bookNote ? ' Great read —' + bookNote + '.' : ''}`]);
+        else if (readOk) lines.push([true, `Read: threw to <b>${ti.id}</b> — ${live.why || 'correct'}.${bookNote ? ' (' + bookNote.trim() + ')' : ''}`]);
+        else lines.push([false, `Read: threw to <b>${ti.id}</b> — ${live.why || 'not open'}. ${live.bestOpen && live.bestOpen.id !== ti.id ? `<b>${live.bestOpen.id}</b> had ${live.bestOpen.sep.toFixed(1)} yd.` : ''}${bookNote ? ' Textbook:' + bookNote + '.' : ''}`]);
+      } else lines.push([false, `Read: no throw — ${live.why || 'best was ' + cr.correct}`]);
+      lines.push([parts.Timing >= 10, ti ? `Timing: <b>${time.toFixed(2)}s</b> (on-time ≈ ${cr.ideal.toFixed(1)}s, ${late > 0 ? '+' : ''}${late.toFixed(2)}s) · ${sepC.toFixed(1)} yd sep at catch` : res.type === 'sack' ? `Sacked at ${sim.t.toFixed(1)}s${res.sackBy ? ' by the ' + who(sim, res.sackBy) + ' (' + res.sackMove + ')' : ''}` : 'No throw']);
       coach = (cr.why ? 'HOT: ' + cr.why + '. ' : '') + (play.coaching || '');
-      if (!readOk && res.type === 'complete') coach = 'Completed, but not the best read — you got away with one. ' + coach;
+      if (readOk && ti && ti.id !== cr.correct) coach = `Great read — ${ti.id} was wide open (+${sepC.toFixed(1)} yd separation);${bookNote}. ` + coach;
+      else if (readOk && ti) coach = `Good read — ${live.why}. Textbook #1 is ${cr.correct}. ` + coach;
+      else if (!readOk && live.bestOpen) coach = `${live.why}. ${live.bestOpen.id} was the open throw (${live.bestOpen.sep.toFixed(1)} yd). Textbook #1 is ${cr.correct}. ` + coach;
       if (pp && !pp.ok) coach = `Protection: ${Prot.PROT[pp.best].name} was the call — ${Prot.PROT[pp.best].desc} ` + coach;
-      if (ti && readN < 0) coach = (rp && rp.kept ? `${ti.id} was kept in to block — throwing to him means he has to come off his block first, so the ball is late to a covered flat. ` : `${ti.id} was not in the progression for this play (he's clearing space / a decoy) — legal, but you left the designed read. `) + coach;
-      if (ti) coach += ` (Separation at throw ${ti.sepAtThrow.toFixed(1)} yd, at catch ${res.sepAtCatch.toFixed(1)} yd.)`;
-      ctx.risk = risk; ctx.readOk = readOk; ctx.time = time; ctx.ideal = cr.ideal;
+      if (ti) coach += ` (Separation at throw ${ti.sepAtThrow.toFixed(1)} yd, at catch ${sepC.toFixed(1)} yd${live.lane != null ? ', lane ' + live.lane.toFixed(1) + ' yd' : ''}.)`;
+      ctx.risk = risk; ctx.readOk = readOk; ctx.time = time; ctx.ideal = cr.ideal; ctx.live = live;
     }
     if (au.line) lines.push([au.ok, au.line]);
     coach = `${cv.tell} ${pr.tell} ${au.coach || ''} ${coach}`.replace(/\s+/g, ' ').trim();
     const score = clamp(Object.values(parts).reduce((a, b) => a + b, 0), 0, 100);
-    return { parts, max, score, lines, coach, correct, covOk: cv.covOk, varOk: cv.varOk, presOk: pr.ok, readOk: !!ctx.readOk, risk: ctx.risk || 0, time: ctx.time || sim.t, ideal: ctx.ideal == null ? null : ctx.ideal };
+    return { parts, max, score, lines, coach, correct, covOk: cv.covOk, varOk: cv.varOk, presOk: pr.ok, readOk: !!ctx.readOk, risk: ctx.risk || 0, time: ctx.time || sim.t, ideal: ctx.ideal == null ? null : ctx.ideal, live: ctx.live || null };
   }
 
   const api = { gradeRep, correctRead };

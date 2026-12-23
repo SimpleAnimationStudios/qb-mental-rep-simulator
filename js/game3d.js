@@ -7,6 +7,7 @@ import * as THREE from '../vendor/three.module.js';
 import { createRigKit } from './rig3d.js';
 
 const D = window.QBData, E = window.QBEngine, M = window.QBModes, G = window.QBGrade, Prot = window.QBProt, Run = window.QBRun;
+const Pad = window.QBPad, Open = window.QBOpen;
 const $ = (id) => document.getElementById(id);
 const HISTORY_KEY = 'pocketiq3d.history.v2'; // v1 is migrated by QBModes.loadHistory (left untouched)
 const DIFF = {
@@ -36,29 +37,52 @@ const SOFT_GL = (() => { try { const gl = document.createElement('canvas').getCo
 const camMode = () => { const v = localStorage.getItem('pocketiq3d.camera'); return v === 'classic' || v === 'eye' ? v : 'pulled'; }; // v8: + 'eye' (true QB eye level)
 const GFX = ['auto', 'high', 'low'].includes(localStorage.getItem('pocketiq3d.graphics')) ? localStorage.getItem('pocketiq3d.graphics') : 'auto';
 const LIGHT = GFX === 'low' || (GFX === 'auto' && SOFT_GL); // light profile: no MSAA, basic shadows, 1024 map, fewer shadow casters
-const DPR_CAP = Math.min(window.devicePixelRatio || 1, 2);
+const DPR_CAP = Math.min(window.devicePixelRatio || 1, 1.5);
 const renderer = new THREE.WebGLRenderer({ antialias: !LIGHT, powerPreference: 'high-performance' });
 renderer.setPixelRatio(GFX === 'low' ? Math.min(DPR_CAP, 1) * 0.6 : GFX === 'auto' && SOFT_GL ? 0.6 : DPR_CAP);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = LIGHT ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = LIGHT ? THREE.BasicShadowMap : THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
 $('stage').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a1424);
-scene.fog = new THREE.Fog(0x0a1424, 70, 190);
+scene.fog = new THREE.Fog(0x0a1424, 62, 175);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 400);
 
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x22331c, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(-25, 60, 20);
+scene.add(new THREE.HemisphereLight(0xd7e8ff, 0x2a3d22, 0.72));
+const sun = new THREE.DirectionalLight(0xfff4dc, 2.55);
+sun.position.set(-28, 64, 18);
 sun.castShadow = true;
 sun.shadow.mapSize.set(LIGHT ? 1024 : 2048, LIGHT ? 1024 : 2048);
 // tight shadow frustum around the play area (players live within ~±30 x, -15..45 downfield; field casts no shadows)
 Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 40, bottom: -36, near: 20, far: 110 });
-sun.shadow.bias = -0.0005;
+sun.shadow.bias = -0.00045;
+sun.shadow.radius = LIGHT ? 1 : 2.2;
 scene.add(sun, sun.target);
+const fill = new THREE.DirectionalLight(0x9ec4ff, 0.35); fill.position.set(30, 18, -40); scene.add(fill);
+
+// Procedural stadium / softbox environment (no external HDRI).
+(function bakeEnv() {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = new THREE.Scene();
+    env.add(new THREE.HemisphereLight(0xb9d4ff, 0x1a2a14, 1.1));
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(40, 16, 10), new THREE.MeshBasicMaterial({ color: 0x6f93c4, side: THREE.BackSide }));
+    env.add(sky);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(28, 32, 10, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x1b2433, side: THREE.BackSide }));
+    bowl.position.y = 4; env.add(bowl);
+    [[-18, 16, 10], [18, 16, 10], [-18, 16, -10], [18, 16, -10]].forEach(([x, y, z]) => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3cc }));
+      lamp.position.set(x, y, z); env.add(lamp);
+    });
+    const rt = pmrem.fromScene(env, 0.04);
+    scene.environment = rt.texture;
+    pmrem.dispose();
+  } catch (e) { console.warn('PMREM env skipped', e); }
+})();
 
 // ---------------- field ----------------
 let LOS = 35; // absolute yard line (own goal = 0)
@@ -69,7 +93,14 @@ function fieldTexture() {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
   const rowOf = (abs) => (120 - (abs + 10)) * PX; // abs: -10..110
-  for (let yd = 0; yd < 100; yd += 5) { g.fillStyle = (yd / 5) % 2 ? '#2f7a3a' : '#2a7035'; g.fillRect(0, rowOf(yd + 5), w, 5 * PX); }
+  for (let yd = 0; yd < 100; yd += 5) {
+    const dark = (yd / 5) % 2;
+    g.fillStyle = dark ? '#2c7a3c' : '#246b34';
+    g.fillRect(0, rowOf(yd + 5), w, 5 * PX);
+    // mowed grain
+    g.fillStyle = dark ? '#31844522' : '#1f5e2e22';
+    for (let x = 0; x < w; x += 7) g.fillRect(x, rowOf(yd + 5), 3, 5 * PX);
+  }
   g.fillStyle = '#123f86'; g.fillRect(0, rowOf(110), w, 10 * PX); // opponent EZ (top)
   g.fillStyle = '#7d1414'; g.fillRect(0, rowOf(0), w, 10 * PX);
   g.fillStyle = '#ffffffcc'; g.font = `bold ${PX * 6}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -89,9 +120,16 @@ function fieldTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
-const turf = new THREE.Mesh(new THREE.PlaneGeometry(53.33, 120), new THREE.MeshStandardMaterial({ map: fieldTexture(), roughness: 0.95 }));
+function turfRoughness() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#b0b0b0'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) { const v = 140 + (i * 17) % 70; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect((i * 13) % 256, (i * 29) % 256, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 18); return t;
+}
+const turf = new THREE.Mesh(new THREE.PlaneGeometry(53.33, 120), new THREE.MeshStandardMaterial({ map: fieldTexture(), roughness: 0.88, roughnessMap: turfRoughness(), metalness: 0.02, envMapIntensity: 0.35 }));
 turf.rotation.x = -Math.PI / 2; turf.receiveShadow = true; fieldGroup.add(turf);
 const apron = new THREE.Mesh(new THREE.PlaneGeometry(110, 170), new THREE.MeshStandardMaterial({ color: 0x1f5a2a, roughness: 1 }));
 apron.rotation.x = -Math.PI / 2; apron.position.y = -0.02; apron.receiveShadow = true; fieldGroup.add(apron);
@@ -466,7 +504,7 @@ function drawCoverage(sim) {
       overlay.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff2d2d })));
     }
   });
-  drawProtection(sim, overlay);
+  if (gameType() !== 'read') drawProtection(sim, overlay);
   sim.offense.forEach((p) => {
     if (p.read < 0 && !p.route.yac) return;
     const pts = []; for (let t = 0; t <= 4; t += 0.1) { const q = p.posAt(t); pts.push(new THREE.Vector3(W(q.x), 0.08, Z(q.y))); }
@@ -531,9 +569,17 @@ const VAR = Object.fromEntries(D.VARIANTS.map((v) => [v.id, v]));
 const detailedOn = () => { const v = localStorage.getItem('pocketiq3d.detailed'); return v ? v === 'on' : state.diff !== 'rookie' && state.diff !== 'youth'; };
 // v14: pre-snap time is always unlimited (no timer, no auto-snap, no toggle). The old v3 setting is ignored and cleared.
 try { localStorage.removeItem('pocketiq3d.unlimited'); } catch (e) {}
-const gameType = () => localStorage.getItem('pocketiq3d.gameType') === 'read' ? 'read' : 'call'; // v12: 'call' = predict, 'read' = just throw
+// v15: mental reps are the default. Optional pre-snap quiz lives behind Settings and is OFF unless explicitly enabled.
+const quizOn = () => localStorage.getItem('pocketiq3d.quizMode') === 'on';
+const gameType = () => quizOn() ? 'call' : 'read';
 window.__gameType = gameType;
-window.__setGameType = (t) => { localStorage.setItem('pocketiq3d.gameType', t === 'read' ? 'read' : 'call'); };
+window.__quizOn = quizOn;
+window.__setGameType = (t) => {
+  const on = t === 'call';
+  localStorage.setItem('pocketiq3d.quizMode', on ? 'on' : 'off');
+  localStorage.setItem('pocketiq3d.gameType', on ? 'call' : 'read');
+};
+try { if (localStorage.getItem('pocketiq3d.quizMode') == null) localStorage.setItem('pocketiq3d.quizMode', 'off'); } catch (e) {}
 function buildCoveragePicker() {
   const fam = $('cov-choices'), vr = $('var-choices');
   D.COVERAGE_OPTIONS.forEach((o) => {
@@ -681,6 +727,22 @@ $('set-stadium').value = stadiumCur; $('set-stadium').onchange = (e) => setStadi
 window.__gfxInfo = () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, calls: renderer.info.render.calls });
 $('gfx-sel').value = GFX; $('gfx-sel').onchange = (e) => { localStorage.setItem('pocketiq3d.graphics', e.target.value); $('gfx-note').textContent = 'Reloading to apply…'; setTimeout(() => location.reload(), 250); };
 $('menu-custom').onclick = () => { $('menu').hidden = true; if (window.QBCustom) window.QBCustom.open(); };
+function syncQuizBoxes() {
+  const on = quizOn();
+  ['opt-quiz', 'opt-quiz-menu'].forEach((id) => { const el = $(id); if (el) el.checked = on; });
+  const det = $('q-det'); if (det) det.hidden = !on;
+}
+function setQuiz(on) {
+  localStorage.setItem('pocketiq3d.quizMode', on ? 'on' : 'off');
+  localStorage.setItem('pocketiq3d.gameType', on ? 'call' : 'read');
+  syncQuizBoxes();
+  if (state.sim && state.sim.phase === 'presnap') {
+    $('presnap').classList.toggle('just-read', !on);
+    document.body.classList.toggle('quiz-on', on);
+  }
+}
+['opt-quiz', 'opt-quiz-menu'].forEach((id) => { const el = $(id); if (el) el.onchange = (e) => setQuiz(e.target.checked); });
+syncQuizBoxes();
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
@@ -712,8 +774,9 @@ function nextPlay(forced) {
   $('mode-tag').textContent = (forced && forced.custom ? 'CUSTOM · ' : '') + M.MODES.find((m) => m.id === state.mode).label.toUpperCase();
   const gt = gameType();
   $('presnap').classList.toggle('just-read', gt === 'read');
-  if (gt === 'read') setPhase(`PRE-SNAP · ${cfg.label.toUpperCase()} · JUST READ — no ID needed · throw the right receiver`);
-  else setPhase(`PRE-SNAP · ${cfg.label.toUpperCase()} · ${detailedOn() ? 'family + variant' : 'ID the coverage'} · pressure · protection / audible`);
+  document.body.classList.toggle('quiz-on', gt === 'call');
+  if (gt === 'read') setPhase(`PRE-SNAP · ${cfg.label.toUpperCase()} · hold ROUTES · SNAP · read it live`);
+  else setPhase(`PRE-SNAP QUIZ · ${cfg.label.toUpperCase()} · optional ID · then SNAP`);
   state.view = 'qb'; state.yawTarget = 0; $('view-btn').textContent = 'Coach view';
   void sim;
 }
@@ -738,18 +801,20 @@ function doSnap() {
   const sc = state.answers.variant && VAR[state.answers.variant] ? VAR[state.answers.variant].name : (state.answers.coverage || '—');
   const sp = state.answers.pressVar && D.BLITZES[state.answers.pressVar] ? D.BLITZES[state.answers.pressVar].label : ((D.PRESSURE_FAMILIES.find((o) => o.id === state.answers.pressFam) || {}).label || '—');
   const pl = sim.play;
-  if (gameType() === 'read') $('call-chip').textContent = 'Just read · make the throw'; else $('call-chip').textContent = `Your call: ${sc} · ${sp}${state.audible ? ' · AUDIBLE ' + pl.name.replace(' (audible)', '') : ''}`; $('call-chip').hidden = false;
+  if (gameType() === 'read') { $('call-chip').hidden = true; } else { $('call-chip').textContent = `Quiz call: ${sc} · ${sp}${state.audible ? ' · AUDIBLE ' + pl.name.replace(' (audible)', '') : ''}`; $('call-chip').hidden = false; }
   if (sim.prot) {
     const pr = sim.prot, hot = pr.free.some((r) => r.arrive < 2.6);
     $('prot-chip').innerHTML = `PROT <b>${Prot.PROT[sim.protId].label}</b> · ${pr.blockers} blk vs ${pr.rushers} rush${pr.kept.length ? ' · ' + pr.kept.join('+') + ' in' : ''}${hot ? ' · <span class="hot">HOT!</span>' : ''}`;
     $('prot-chip').className = hot ? 'hot' : ''; $('prot-chip').hidden = false;
   } else { $('prot-chip').innerHTML = `RUN <b>${Run.RUN_CONCEPTS[sim.run.concept].name}</b>${pl.rpo ? ' · RPO: tap ' + pl.rpo.target + ' before the mesh' : ''}`; $('prot-chip').className = 'run'; $('prot-chip').hidden = false; }
-  setPhase(pl.type === 'run' ? (pl.rpo ? 'LIVE · RPO: throw ' + pl.rpo.target + ' now or let it hand off' : 'LIVE · handoff…') : 'LIVE · tap a receiver or press 1–4');
+  setPhase(pl.type === 'run' ? (pl.rpo ? 'LIVE · RPO: throw ' + pl.rpo.target + ' now or let it hand off' : 'LIVE · handoff…') : 'LIVE · tap = touch · hold = bullet · 1–5');
 }
 
-function throwTo(id) {
+function throwTo(id, opt) {
   const sim = state.sim; if (!sim || sim.phase !== 'live') return;
-  if (E.throwTo(sim, id)) { setPhase(`Ball out to ${id}…`); markBadge(id, 'thrown'); }
+  const lead = (Pad && Pad.state && Pad.state.connected) ? Pad.state.lead : (state.passLead || null);
+  const kind = (opt && opt.type) || state.passType || 'touch';
+  if (E.throwTo(sim, id, { type: kind, lead })) { setPhase(`Ball out to ${id} · ${kind}`); markBadge(id, 'thrown'); }
 }
 
 function setPhase(t) { $('phase').textContent = t; }
@@ -836,6 +901,7 @@ function finishGrade() {
   const play = sim.play, res = sim.result, cfg = DIFF[state.diff], detailed = detailedOn();
   const pre = state.pre || {}, evals = pre.evals, protTable = pre.protTable;
   const g = G.gradeRep({ sim, answers: state.answers, cfg, detailed, quickPressure: quickPressure(), evals, audible: state.audible ? { id: state.audible } : null, protTable, justRead: gameType() === 'read' });
+  if (g.live && g.live.why) { const w = $('res-why'); if (w && !w.textContent) w.textContent = g.live.why; }
   const parts = g.parts, max = g.max, sim100 = Math.round(g.score);
   state.session.reps++; state.session.streak = (play.type === 'run' ? parts['Run decision'] >= 35 : g.readOk) && res.type !== 'interception' && res.type !== 'fumble' ? state.session.streak + 1 : 0;
   let outcome = res.text + (res.type === 'complete' ? ` +${res.yards}` : res.type === 'sack' ? ' −7' : '');
@@ -869,6 +935,7 @@ function finishGrade() {
   saveHistory(h); updateStats();
   try { window.dispatchEvent(new CustomEvent('pocketiq:rep', { detail: { rec: h[h.length - 1], g, play, sim, thrown: sim.throwInfo ? sim.throwInfo.id : null } })); } catch (e) { console.warn('rep hook', e); }
   drawCoverage(sim);
+  $('caption').hidden = true; $('banner').hidden = true; $('prot-chip').hidden = true;
   if (res.at && (res.type === 'interception' || res.cause === 'pbu')) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.1, 32), new THREE.MeshBasicMaterial({ color: 0xff2d55, transparent: true, opacity: 0.95, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(W(res.at.x), 0.07, Z(res.at.y)); overlay.add(m);
@@ -927,7 +994,8 @@ function buildBadges(sim) {
   sim.offense.forEach((p) => {
     const el = document.createElement('div'); el.className = 'badge'; el.dataset.id = p.id;
     const n = p.read; const lbl = n < 0 ? '' : n === sim.play.progression.length - 1 ? 'CD' : String(n + 1);
-    el.innerHTML = (lbl ? `<span class="n">${lbl}</span>` : '') + `<span class="id">${p.id}</span>`;
+    const glyph = (Pad && Pad.state.connected) ? Pad.throwGlyph(Math.max(0, n < 0 ? 4 : n)) : '';
+    el.innerHTML = (lbl ? `<span class="n">${glyph || lbl}</span>` : `<span class="n">${glyph || p.id}</span>`) + `<span class="id">${p.id}</span>`;
     root.appendChild(el); badgeEls[p.id] = el;
   });
 }
@@ -1093,12 +1161,13 @@ function tryThrowAt(cx, cy, touch) {
   const s = state.sim; if (!s || state.replay) return false;
   if (!canThrowNow()) return false;
   const h = hitTest(cx, cy, touch); if (!h) return false;
-  throwTo(h.a.src.id); return true;
+  return h.a.src.id;
 }
 window.addEventListener('pointerdown', (e) => {
   if (isUI(e.target)) return;
   const touch = e.pointerType === 'touch' || e.pointerType === 'pen'; state.touchUI = touch;
-  if (tryThrowAt(e.clientX, e.clientY, touch)) { e.preventDefault(); return; } // throw fires on press: no drag threshold, no lost taps
+  const id = tryThrowAt(e.clientX, e.clientY, touch);
+  if (id) { e.preventDefault(); state.holdThrow = { id, t0: performance.now(), pid: e.pointerId }; return; }
   drags.set(e.pointerId, { x: e.clientX, y: e.clientY, yaw: state.yawTarget, moved: false });
 });
 // hover: highlight the receiver a click would pick (desktop)
@@ -1109,14 +1178,26 @@ window.addEventListener('pointermove', (e) => {
   if (Math.abs(dx) > 8) drag.moved = true;
   if (drag.moved) state.yawTarget = Math.max(-0.95, Math.min(0.95, drag.yaw - dx / window.innerWidth * 2.2));
 });
-window.addEventListener('pointerup', (e) => drags.delete(e.pointerId));
-window.addEventListener('pointercancel', (e) => drags.delete(e.pointerId));
+window.addEventListener('pointerup', (e) => {
+  drags.delete(e.pointerId);
+  const h = state.holdThrow; if (!h || h.pid !== e.pointerId) return;
+  state.holdThrow = null;
+  const held = performance.now() - h.t0;
+  throwTo(h.id, { type: held >= 220 ? 'bullet' : 'touch' });
+});
+window.addEventListener('pointercancel', (e) => { drags.delete(e.pointerId); if (state.holdThrow && state.holdThrow.pid === e.pointerId) state.holdThrow = null; });
 // ROUTES hold button: pointer capture + hide on up/cancel/leave/lost capture/blur.
 const rb = $('routes-btn');
 rb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { rb.setPointerCapture(e.pointerId); } catch {} rb.dataset.pid = e.pointerId; setRoutes(true); });
 ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach((ev) => rb.addEventListener(ev, (e) => { if (String(e.pointerId) === rb.dataset.pid) { rb.dataset.pid = ''; setRoutes(false); } }));
 rb.addEventListener('contextmenu', (e) => e.preventDefault());
-window.addEventListener('keyup', (e) => { if (e.code === 'KeyR') setRoutes(false); });
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyR') { state._rHeld = false; setRoutes(false); }
+  if (state.keyHold && e.code === state.keyHold.code) {
+    const held = performance.now() - state.keyHold.t0, id = state.keyHold.id; state.keyHold = null;
+    if (state.sim && state.sim.phase === 'live') throwTo(id, { type: held >= 220 ? 'bullet' : 'touch' });
+  }
+});
 window.addEventListener('blur', () => setRoutes(false));
 function updateRoutesBtn() { rb.hidden = !routesAllowed(); }
 $('routes-pro').checked = localStorage.getItem('pocketiq3d.routesAtPro') !== 'off';
@@ -1127,13 +1208,16 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { closePops(); $('menu').hidden = true; }
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (sim.phase === 'presnap') doSnap(); else if (sim.phase === 'done' && !$('result').hidden) goNext(); }
   if (e.code === 'KeyN' && sim.phase === 'done') goNext();
-  const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-  if (n >= 0 && sim.phase === 'live') throwTo(sim.play.progression[n]);
+  const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+  if (n >= 0 && sim.phase === 'live' && !e.repeat) {
+    const id = (sim.play.progression || [])[n] || (sim.offense[n] && sim.offense[n].id);
+    if (id) state.keyHold = { id, t0: performance.now(), code: e.code };
+  }
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.yawTarget = Math.max(-0.95, state.yawTarget - 0.3);
   if (e.code === 'ArrowRight' || e.code === 'KeyD') state.yawTarget = Math.min(0.95, state.yawTarget + 0.3);
   if (e.code === 'ArrowUp' || e.code === 'KeyW') state.yawTarget = 0;
   if (e.code === 'KeyC') setView(state.view === 'coach' ? 'qb' : 'coach');
-  if (e.code === 'KeyR' && !e.repeat) setRoutes(true);
+  if (e.code === 'KeyR' && !e.repeat) { state._rHeld = true; setRoutes(true); }
   if (e.code === 'KeyP' && sim.phase === 'done') { state.replay = null; startReplay(); }
   if (e.code === 'KeyK') { if (e.shiftKey) window.__boxK = window.__boxK === 1 ? null : 1; else setScaleDebug(!scaleDbg.on); }
 });
@@ -1293,6 +1377,9 @@ function animateActor(a, x, y, dt, qbW) {
   let want = u.heading;
   if (speed > 0.6) want = Math.atan2(-u.vx, -u.vz);
   if ((a.kind === 'def') && speed < 6.2 && sim.phase !== 'presnap') want = Math.atan2(-(qbW.x - nx), -(qbW.z - nz));
+  if (a.kind === 'def' && a.src.moveState === 'backpedal') want = Math.atan2(-(qbW.x - nx), -(qbW.z - nz));
+  if (a.kind === 'def' && a.src.moveState === 'crossover') want = Math.atan2(-(qbW.x - nx), -(qbW.z - nz));
+  if (a.kind === 'def' && (a.src.moveState === 'sprint' || a.src.moveState === 'hipflip') && speed > 4) want = Math.atan2(-u.vx, -u.vz);
   if (a.kind === 'ol') want = 0;
   if (a.kind === 'qb') want = sim.ball && sim.ball.f < 0.2 ? Math.atan2(-(W(sim.ball.to.x) - nx), -(Z(sim.ball.to.y) - nz)) : state.yaw * -0.8;
   if (C.presnap) want = a.kind === 'def' || a.kind === 'dl' ? Math.PI : 0;
@@ -1549,6 +1636,27 @@ function frameBody(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw) * (window.__timeScale ?? 1); last = now; // __timeScale: screenshot/test hook (slow-mo / freeze)
   fpsAcc += raw; fpsN++; if (fpsAcc > 1) { window.__fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; adaptQuality(window.__fps); }
   const sim = state.sim;
+  if (Pad) {
+    const pad = Pad.poll();
+    const chip = document.getElementById('pad-chip');
+    if (chip) {
+      chip.hidden = !pad.connected;
+      if (pad.connected) chip.textContent = (pad.family === 'ps' ? 'PS' : 'Xbox') + ' · ' + Pad.status().glyphs.join(' ');
+    }
+    if (pad.connected && sim) {
+      if (pad.lt) setRoutes(true); else if (!rb.dataset.pid && !state._rHeld) setRoutes(false);
+      if (Math.abs(pad.look.x) > 0.2) state.yawTarget = Math.max(-0.95, Math.min(0.95, state.yawTarget + pad.look.x * 0.045));
+      if (pad.snapEdge && sim.phase === 'presnap') doSnap();
+      else if (pad.nextEdge && sim.phase === 'done' && !$('result').hidden) goNext();
+      if (sim.phase === 'live' && sim.t > 0.12) {
+        pad.throws.forEach((th) => {
+          const prog = sim.play.progression || [];
+          const id = prog[th.slot] || (sim.offense[th.slot] && sim.offense[th.slot].id);
+          if (id) throwTo(id, { type: th.type === 'bullet' ? 'bullet' : 'touch' });
+        });
+      }
+    }
+  }
   if (sim) {
     let alpha = 1;
     if (sim.phase === 'presnap') {
@@ -1636,5 +1744,5 @@ function frame(now) {
 updateStats();
 nextPlay();
 requestAnimationFrame(frame);
-window.__qb3d = { routeLines, routeGroup, drawRouteOverlay, setScaleDebug, scaleDbg, heightYd, boxMap, renderer, scene, state, E, D, M, nextPlay, doSnap, throwTo, setView, camera, actors, setProtection, setAudible, setMode, startPlay: (p) => nextPlay(p), updateStats, DIFF, goNext, setPoolFilter: (f) => { state.poolFilter = f; state.order = []; }, setDiff: (d) => { state.diff = d; $('difficulty').value = d; localStorage.setItem('pocketiq3d.diff', d); } };
+window.__qb3d = { routeLines, routeGroup, drawRouteOverlay, setScaleDebug, scaleDbg, heightYd, boxMap, renderer, scene, state, E, D, M, nextPlay, doSnap, throwTo, setView, camera, actors, setProtection, setAudible, setMode, startPlay: (p) => nextPlay(p), updateStats, DIFF, goNext, setPoolFilter: (f) => { state.poolFilter = f; state.order = []; }, setDiff: (d) => { state.diff = d; $('difficulty').value = d; localStorage.setItem('pocketiq3d.diff', d); }, Pad, Open };
 window.dispatchEvent(new Event('pocketiq:ready'));
