@@ -32,8 +32,10 @@
     <button id="q-det" class="ghost tiny qt" title="Detailed calls (family + variant)" hidden>Detail</button>
     <button id="view-btn" class="ghost" title="Toggle coach view (C)">Coach</button>
     <span id="pad-chip" hidden></span>
+    <div class="stat" id="piq-rating-chip">IQ <b id="piq-rating">50</b></div>
     <div class="stat">SIM avg <b id="avg">—</b></div>
     <div class="stat">Streak <b id="streak">0</b></div>
+    <button id="hub-btn" class="ghost" title="Training Hub">Hub</button>
   </div>
 </header>
 
@@ -72,6 +74,24 @@
 <div id="banner" hidden></div>
 <div id="caption" hidden></div>
 <button id="routes-btn" title="Hold to show routes (R)">ROUTES<small>hold</small></button>
+<button id="motion-btn" class="ghost" title="Send a receiver in motion (M)" hidden>MOTION<small>M</small></button>
+<div id="scorebug" hidden>PLAY 1/8</div>
+<div id="pocket-clock" hidden></div>
+<div id="shell-chip" hidden></div>
+<div id="free-chip" hidden></div>
+<div id="readkey-chip" hidden></div>
+<aside id="hub-drawer" hidden>
+  <div class="ph"><span>TRAINING HUB</span><button id="hub-close" class="ghost small">✕</button></div>
+  <div class="piq-tabs" id="hub-tabs">
+    <button class="ghost small on" data-hub="lab">QB Lab</button>
+    <button class="ghost small" data-hub="book">Playbook</button>
+    <button class="ghost small" data-hub="board">Board</button>
+    <button class="ghost small" data-hub="build">Custom</button>
+  </div>
+  <div id="hub-body"></div>
+</aside>
+<section id="series-summary" class="panel" hidden></section>
+<section id="whatif" class="panel" hidden></section>
 
 <section id="result" class="panel" hidden>
   <div class="ph"><span id="res-outcome">—</span><span class="sim" hidden>SIM <b id="sim-score">0</b></span></div>
@@ -86,9 +106,11 @@
   </div>
   <div class="row">
     <button id="replay-btn" class="ghost">Replay</button>
+    <button id="whatif-btn" class="ghost">What-If</button>
     <button id="history-btn" class="ghost">Progress</button>
     <button id="next-btn" class="primary">Next rep <small>(space)</small></button>
   </div>
+  <div id="whatif-list"></div>
 </section>
 
 <section id="history" class="panel" hidden>
@@ -97,6 +119,7 @@
   <label class="setting"><input type="checkbox" id="opt-detailed"> Detailed coverage calls (family + variant) <button id="opt-detailed-auto" class="ghost tiny">auto by difficulty</button></label>
   <label class="setting"><input type="checkbox" id="routes-pro"> Allow ROUTES preview at Pro</label>
   <label class="setting"><input type="checkbox" id="opt-quiz"> Optional pre-snap quiz (coverage / pressure / protection) — off by default</label>
+  <label class="setting"><input type="checkbox" id="opt-readkey"> Show Read Key in Practice</label>
   <button id="reset-btn" class="ghost small">Clear history</button>
 </section>
 
@@ -106,7 +129,7 @@
   <div id="menu-modes"></div>
   <div class="lbl">Settings</div>
   <label class="setting">Camera <select id="cam-sel"><option value="pulled">Pulled-back (default)</option><option value="classic">Classic QB view (v3/v4)</option><option value="eye">QB eye level (realistic)</option></select></label>
-  <label class="setting">Stadium <select id="set-stadium"><option value="bowl">Outdoor Bowl</option><option value="dome">Indoor Dome</option><option value="hs">High School</option></select></label>
+  <label class="setting">Stadium <select id="set-stadium"><option value="flagship">Night Broadcast Stadium</option></select></label>
   <label class="setting">Graphics <select id="gfx-sel"><option value="auto">Auto (adaptive)</option><option value="high">High</option><option value="low">Low</option></select> <small id="gfx-note"></small></label>
   <label class="setting"><input type="checkbox" id="opt-quiz-menu"> Optional pre-snap quiz (off by default)</label>
   <div class="row" style="margin-top:8px"><button id="menu-custom" class="ghost">✎ Custom plays</button><button id="menu-progress" class="ghost">Progress</button></div>
@@ -123,17 +146,27 @@
 <script src="js/defense.js"></script>
 <script src="js/loco.js"></script>
 <script src="js/openness.js"></script>
+<script src="js/timers.js"></script>
+<script src="js/coverages.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/reads.js"></script>
 <script src="js/audible-ev.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/grading.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/session.js"></script>
+<script src="js/whatif.js"></script>
+<script src="js/qblab.js"></script>
+<script src="js/playbook-builder.js"></script>
 <script src="js/gamepad.js"></script>
 <script src="js/customplay.js"></script>
 <script src="js/practice.js"></script>
 <script src="js/routeart.js"></script>
 <script type="module" src="js/game3d.js"></script>
 <script src="js/hub.js"></script>
+<script src="js/v16ui.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
  * Everything is stored locally (localStorage key pocketiq.v8). Nothing is uploaded anywhere. */
 (function () {
   'use strict';
-  const KEY = 'pocketiq.v8', SESSION_LEN = 10;
+  const KEY = 'pocketiq.v8', SESSION_LEN = 8;
   const LEVELS = [
     { id: 'youth', label: 'Youth', diff: 'youth', mult: 0.8, note: 'no disguise · 1.45× pocket time' },
     { id: 'hs', label: 'High School', diff: 'rookie', mult: 0.9, note: 'no disguise · 1.3× pocket time' },
@@ -165,7 +165,7 @@
     try { localStorage.setItem('pocketiq3d.gameType', gt); } catch (e) {}
     const last = P.sessions.filter((s) => s.scored).slice(-1)[0];
     const ps = playsets(), nSc = P.sessions.filter((s) => s.scored).length, R = Math.round(P.rating), C = 2 * Math.PI * 52;
-    const stad = (window.__stadium && window.__stadium()) || 'bowl', ST = window.__STADIUMS || { bowl: 'Outdoor Bowl', dome: 'Indoor Dome', hs: 'High School' };
+    const stad = (window.__stadium && window.__stadium()) || 'flagship', ST = window.__STADIUMS || { flagship: 'Night Broadcast Stadium' };
     const MI = { normal: '🏈', passing: '🎯', running: '🏃', rpo: '⚡', redzone: '🔥', twomin: '⏱', blitz: '💥' };
     const gtLabel = gt === 'read' ? 'Mental reps' : 'Pre-snap quiz';
     // v12 home: hero → Game Type → Mode+Level → Session/Stadium → secondary tiles → utilities
@@ -188,9 +188,9 @@
         <div><div class="pi-lbl">Level</div><div class="pi-ladder" id="pi-levels">${LEVELS.map((l, i) => { const un = P.unlocked.includes(l.id); return `<button class="pi-rung${P.level === l.id ? ' on' : ''}${un ? '' : ' locked'}" data-lv="${l.id}" ${un ? '' : 'disabled title="Unlock: average ' + UNLOCK_AVG + '+ in a scored session at the level below"'}><span class="n">${i + 1}</span>${un ? '' : '🔒 '}${l.label}</button>`; }).join('')}</div><div class="pi-small" id="pi-lvnote">${LEVELS.find((l) => l.id === P.level).note}</div></div>
       </div>
 
-      <div class="pi-grid3"><div><div class="pi-lbl">Session</div><div class="pi-seg"><button class="pi-chip${P.prefs.scored ? ' on' : ''}" data-sc="1">Scored · ${SESSION_LEN}</button><button class="pi-chip${!P.prefs.scored ? ' on' : ''}" data-sc="0">Practice · unrated</button></div></div>
-      <div><div class="pi-lbl">Playbook set</div><select id="pi-playset" class="pi-chip">${ps.map((p) => `<option value="${esc(p.id)}"${P.prefs.playset === p.id ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
-      <div><div class="pi-lbl">Stadium</div><div class="pi-seg" id="pi-stadiums">${Object.entries(ST).map(([k, v]) => `<button class="pi-chip${k === stad ? ' on' : ''}" data-stadium="${k}">${{ dome: '🏟', hs: '🏫', bowl: '🌃' }[k]} ${v}</button>`).join('')}</div></div></div>
+      <div class="pi-grid3"><div><div class="pi-lbl">Session</div><div class="pi-seg"><button class="pi-chip${P.prefs.scored ? ' on' : ''}" data-sc="1">8-Play Game</button><button class="pi-chip${!P.prefs.scored ? ' on' : ''}" data-sc="0">Practice · unrated</button></div></div>
+      <div><div class="pi-lbl">Series</div><div class="pi-seg" id="pi-series">${[['random', 'Random'], ['adaptive', 'Targeted'], ['situational', 'Situational'], ['custom', 'Custom']].map(([id, lab]) => `<button class="pi-chip${(P.prefs.series || 'random') === id ? ' on' : ''}" data-series="${id}">${lab}</button>`).join('')}</div></div>
+      <div><div class="pi-lbl">Playbook set</div><select id="pi-playset" class="pi-chip">${ps.map((p) => `<option value="${esc(p.id)}"${P.prefs.playset === p.id ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></div>
     </section>
 
     <div class="pi-lbl" style="margin-top:18px">Train &amp; learn</div>
@@ -220,8 +220,9 @@
     h.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { P.prefs.mode = b.dataset.mode; P.prefs.playset = 'all'; save(); showHome(); }));
     h.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { P.level = b.dataset.lv; save(); showHome(); }));
     h.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => { P.prefs.scored = b.dataset.sc === '1'; save(); showHome(); }));
+    h.querySelectorAll('[data-series]').forEach((b) => (b.onclick = () => { P.prefs.series = b.dataset.series; save(); showHome(); }));
     $('pi-playset').onchange = (e) => { P.prefs.playset = e.target.value; save(); };
-    $('pi-play').onclick = () => startSession({ scored: P.prefs.scored });
+    $('pi-play').onclick = () => { startSession({ scored: P.prefs.scored }); if (window.QB16) window.QB16.startSeries({ practice: !P.prefs.scored, mode: P.prefs.series || 'random' }); };
     h.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => ({ practice: showPractice, film: () => showFilm('quiz'), daily: () => showFilm('daily'), board: showBoard, ach: showAch, progress: () => { overHome('history'); document.getElementById('menu-progress').click(); }, custom: () => { overHome('designer'); document.getElementById('menu-custom').click(); }, settings: () => { overHome('menu'); document.getElementById('menu-btn').click(); }, free: () => { endSession(); hideHome(); } })[b.dataset.go]()));
     h.hidden = false; document.body.classList.remove('pi-immersive'); hud();
   }
@@ -258,7 +259,7 @@
   function hud() {
     let d = $('pi-hud'); if (!d) { d = el('div'); d.id = 'pi-hud'; document.body.appendChild(d); }
     const a = S.active; d.hidden = !a;
-    if (a) d.innerHTML = a.practice ? `PRACTICE · <b>${esc(a.practice.concept)}</b> · rep ${a.reps.length + 1} · ${levelOf(a.level).label} · <u style="pointer-events:auto;cursor:pointer" id="pi-end">end</u>` : `${a.scored ? 'SCORED' : 'PRACTICE'} · rep <b>${Math.min(SESSION_LEN, a.reps.length + 1)}/${SESSION_LEN}</b> · ${levelOf(a.level).label}`;
+    if (a) d.innerHTML = a.practice ? `PRACTICE · <b>${esc(a.practice.concept)}</b> · rep ${a.reps.length + 1} · ${levelOf(a.level).label} · <u style="pointer-events:auto;cursor:pointer" id="pi-end">end</u>` : `${a.scored ? 'PLAY' : 'PRACTICE'} <b>${Math.min(SESSION_LEN, a.reps.length + 1)}/${SESSION_LEN}</b> · ${levelOf(a.level).label}`;
     const e = $('pi-end'); if (e) { d.style.pointerEvents = 'auto'; e.onclick = () => showSummary(); } else d.style.pointerEvents = 'none';
   }
   window.PocketHub.beforeNext = function () {
@@ -365,7 +366,12 @@
     if (sm.n) {
       const rec = { at: a.at, end: new Date().toISOString(), level: a.level, mode: a.mode, scored: a.scored, practice: a.practice ? a.practice.concept : null, playset: a.playset, n: sm.n, avg: sm.avg, cov: sm.cov, read: sm.read, dtime: sm.dtime, ints: sm.ints, traits: Object.fromEntries(Object.entries(sm.traits).map(([k, v]) => [k, Math.round(v)])) };
       if (a.scored && sm.n >= SESSION_LEN) {
-        const before = P.rating; P.rating = clamp(0.7 * P.rating + 0.3 * sm.avg * levelOf(a.level).mult, 0, 99); rec.ratingDelta = +(P.rating - before).toFixed(1); rec.rating = +P.rating.toFixed(1);
+        const before = P.rating;
+        if (window.QBScore && window.QB16 && window.QB16.state.plays.length) {
+          const upd = window.QBScore.updateRating(before, { plays: window.QB16.state.plays, tier: a.level }, { graded: true });
+          P.rating = upd.rating;
+        } else P.rating = clamp(0.7 * P.rating + 0.3 * sm.avg * levelOf(a.level).mult, 0, 100);
+        rec.ratingDelta = +(P.rating - before).toFixed(1); rec.rating = +P.rating.toFixed(1);
         const i = LEVELS.findIndex((l) => l.id === a.level), nx = LEVELS[i + 1];
         if (sm.avg >= UNLOCK_AVG && nx && !P.unlocked.includes(nx.id)) { P.unlocked.push(nx.id); unlockMsg = `🔓 ${nx.label} unlocked!`; }
       }

@@ -12,7 +12,7 @@
 export function createRigKit(THREE, cfg) {
   const SIMPLE = !!cfg.simple, SEG = cfg.seg || (SIMPLE ? 0.6 : 1);
   const seg = (n) => Math.max(3, Math.round(n * SEG));
-  const SKINS = [0xe9b98f, 0xb07a4e, 0x6e4529];
+  const SKINS = [0xf0c7a0, 0xd4a574, 0xb07a4e, 0x8a5a38, 0x5c3a24];
   const BUILDS = {
     skill: { w: 0.93, d: 0.92, leg: 1.03, arm: 1.0, belly: 0, neck: 0.95 },
     mid:   { w: 1.02, d: 1.04, leg: 1.0,  arm: 1.03, belly: 0.4, neck: 1.08 },
@@ -59,16 +59,18 @@ export function createRigKit(THREE, cfg) {
     const shinParts = [{ geo: P.cap(shinR, shinL - shinR), m: M(0, -shinL / 2, 0), color: SO }, { geo: P.cyl, m: M(0, -0.05, 0, shinR * 1.25, 0.1, shinR * 1.25), color: PA }, cleat,
       { geo: P.cyl, m: M(0, -shinL + 0.07, 0, shinR * 1.03, 0.06, shinR * 1.03), color: 0xf3f4f6 }];
     const thighParts = [{ geo: P.cap(thighR, thighL - thighR * 0.6), m: M(0, -thighL / 2, 0), color: PA },
-      { geo: P.box, m: M(thighR * 0.97, -thighL / 2, 0, 0.015, thighL * 0.9, 0.035), color: ST }, { geo: P.box, m: M(-thighR * 0.97, -thighL / 2, 0, 0.015, thighL * 0.9, 0.035), color: ST }];
+      { geo: P.box, m: M(thighR * 0.97, -thighL / 2, 0, 0.015, thighL * 0.9, 0.035), color: ST }, { geo: P.box, m: M(-thighR * 0.97, -thighL / 2, 0, 0.015, thighL * 0.9, 0.035), color: ST },
+      { geo: P.box, m: M(0, -thighL * 0.42, 0.02, thighR * 1.7, thighL * 0.38, 0.04), color: PA }];
     let thigh, shin;
     if (SIMPLE) { thigh = merge([...thighParts, ...shinParts.map((p) => ({ ...p, m: new THREE.Matrix4().makeTranslation(0, -thighL, 0).multiply(p.m) }))]); shin = null; }
     else { thigh = merge(thighParts); shin = merge(shinParts); }
     // torso: jersey over shoulder pads, collar + neck
     const torsoParts = [
       { geo: P.cap(0.2, 0.3), m: M(0, 0.32, 0, 1.25 * w, 1, 0.82 * d), color: J },
-      { geo: P.sph, m: M(0, 0.6, 0, 0.41 * w, 0.115, 0.24 * d), color: J },              // pads (wide, rounded)
-      { geo: P.sph, m: M(0.31 * w, 0.585, 0, 0.13 * w, 0.105, 0.16 * d), color: J },      // shoulder caps
-      { geo: P.sph, m: M(-0.31 * w, 0.585, 0, 0.13 * w, 0.105, 0.16 * d), color: J },
+      { geo: P.sph, m: M(0, 0.6, 0, 0.44 * w, 0.13, 0.26 * d), color: J },              // pads (wide, rounded)
+      { geo: P.sph, m: M(0.33 * w, 0.59, 0.01, 0.145 * w, 0.12, 0.17 * d), color: J },      // shoulder caps
+      { geo: P.sph, m: M(-0.33 * w, 0.59, 0.01, 0.145 * w, 0.12, 0.17 * d), color: J },
+      { geo: P.box, m: M(0, 0.58, 0.12 * d, 0.28 * w, 0.08, 0.06), color: J },
       { geo: P.cyl, m: M(0, 0.71, 0, 0.085 * B.neck, 0.05, 0.085 * B.neck), color: ST },  // collar trim
       { geo: P.cyl, m: M(0, 0.78, 0, 0.065 * B.neck, 0.12, 0.065 * B.neck), color: SK },  // neck
       { geo: P.cyl, m: M(0, 0.08, 0, 0.215 * w, 0.06, 0.17 * d), color: J },             // jersey hem
@@ -86,6 +88,7 @@ export function createRigKit(THREE, cfg) {
       { geo: P.arc, m: M(0, hy - 0.095, -0.05, 0.15, 0.15, 0.16, -Math.PI / 2, 0, 0), color: MK },
       { geo: P.cyl, m: M(0, hy - 0.07, -0.205, 0.012, 0.13, 0.012), color: MK },
       { geo: P.box, m: M(0, hy - 0.16, -0.12, 0.12, 0.03, 0.07), color: 0xf3f4f6 },           // chin strap cup
+      { geo: P.box, m: M(0, hy + 0.02, -0.2, 0.16, 0.045, 0.02), color: 0x1e293b },           // visor strip
     ];
     if (!SIMPLE) headParts.push({ geo: P.cyl, m: M(0.198, hy + 0.01, 0.02, 0.06, 0.012, 0.06, 0, 0, Math.PI / 2), color: team.decal },
       { geo: P.cyl, m: M(-0.198, hy + 0.01, 0.02, 0.06, 0.012, 0.06, 0, 0, Math.PI / 2), color: team.decal },
@@ -122,10 +125,10 @@ export function createRigKit(THREE, cfg) {
     return (numMats[k] = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }));
   }
 
-  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0 });
+  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.02 });
   const helmetMat = THREE.MeshPhysicalMaterial
-    ? new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.18 })
-    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28 });
+    ? new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.12 })
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.32 });
   if (cfg.rim) [bodyMat, helmetMat].forEach((m) => { // cheap fresnel rim light for readability against the turf
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rim = 1.0 - saturate(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.55, 0.62, 0.75) * pow(rim, 3.0) * 0.38; }'); };
     m.customProgramCacheKey = () => 'rim';

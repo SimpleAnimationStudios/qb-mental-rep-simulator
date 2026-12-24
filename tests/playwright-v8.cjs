@@ -15,7 +15,7 @@ let fails = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL '
   ok('levels: Youth+HS open, College/Pro locked', await Q(() => [...document.querySelectorAll('[data-lv]')].map((b) => b.disabled).join() === 'false,false,true,true'));
   await shot('v8-home');
   await p.click('[data-lv="youth"]'); await p.click('#pi-play');
-  ok('session starts, home hidden, HUD chip', await Q(() => document.getElementById('pi-home').hidden && /rep 1\/10/.test(document.getElementById('pi-hud').textContent)));
+  ok('session starts, home hidden, HUD chip', await Q(() => document.getElementById('pi-home').hidden && /1\/8/.test(document.getElementById('pi-hud').textContent + (document.getElementById('scorebug') || {}).textContent)));
   ok('level applied (youth → 1.45× pocket, no pre-snap clock)', await Q(() => window.__qb3d.state.diff === 'youth' && window.__qb3d.DIFF.youth.pocketMul === 1.45 && window.__qb3d.DIFF.youth.presnap === undefined));
   for (let i = 0; i < 10; i++) {
     await p.waitForFunction(() => window.__qb3d.state.sim && window.__qb3d.state.sim.phase === 'presnap', null, { timeout: 8000 });

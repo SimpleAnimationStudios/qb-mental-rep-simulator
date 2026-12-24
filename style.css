@@ -289,6 +289,38 @@ header#hud-top{background:linear-gradient(#02060dcc,#0000);backdrop-filter:none}
 #result{background:#071018f2;border-color:#3ee08f33}
 .badge .n{min-width:26px;height:26px;border-radius:13px;font-size:12px;box-shadow:0 0 0 2px #0008,0 4px 10px #0008}
 #presnap.just-read .bubble.snap{min-width:92px;height:58px;font-size:13px}
+/* v16 series HUD, What-If, Training Hub — compact, never covering the play field */
+#scorebug{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:8;font-weight:900;letter-spacing:.14em;font-size:12px;background:#071018e6;border:1px solid #3ee08f55;color:#e8eef5;padding:4px 12px;border-radius:999px;pointer-events:none}
+#scorebug[hidden],#pocket-clock[hidden],#shell-chip[hidden],#free-chip[hidden],#readkey-chip[hidden],#hub-drawer[hidden],#series-summary[hidden],#whatif[hidden],#motion-btn[hidden]{display:none}
+#pocket-clock,#shell-chip,#free-chip,#readkey-chip{position:fixed;left:12px;z-index:8;font-size:11px;background:#071018cc;border:1px solid #ffffff22;padding:3px 8px;border-radius:10px;pointer-events:none}
+#shell-chip{top:78px}#free-chip{top:100px}#readkey-chip{top:122px;border-color:#ffd23f66;color:#ffd23f}
+#pocket-clock{top:78px;left:auto;right:12px}#pocket-clock.win{border-color:#3ee08f}#pocket-clock.late{border-color:#ff5a5a;color:#ffb4b4}
+#motion-btn{position:fixed;left:16px;bottom:34px;width:74px;height:74px;border-radius:50%;background:#0b1520aa;border:2px solid #ffffff55;font-weight:800;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#motion-btn.on{background:#3ee08f;color:#06200f}
+#hub-drawer{position:fixed;top:56px;right:10px;width:min(380px,92vw);max-height:calc(100% - 120px);overflow:auto;z-index:35;background:#071018f2;border:1px solid #3ee08f33;border-radius:14px;padding:10px}
+#hub-drawer .piq-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#hub-drawer .piq-tabs .on{background:#3ee08f;color:#06200f}
+.piq-grid{display:grid;grid-template-columns:1fr;gap:8px}
+.piq-card{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:8px 10px;margin:6px 0}
+.piq-card h4{margin:0 0 4px} .piq-small,.piq-lbl{font-size:11px;color:#94a3b8;letter-spacing:.08em;text-transform:uppercase}
+.piq-mini{width:100%;height:72px;border-radius:8px;display:block;margin:4px 0}
+.piq-why.ok{color:#4ade80}.piq-why.bad{color:#f87171}
+#whatif-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+#series-summary{left:50%;top:60px;transform:translateX(-50%);width:min(560px,94vw);max-height:calc(100% - 90px);overflow:auto;z-index:42}
+.piq-sum{width:100%;border-collapse:collapse;font-size:12px}.piq-sum td,.piq-sum th{padding:4px;border-bottom:1px solid #ffffff14;text-align:left}
+.piq-badge-out.td,.piq-badge-out.completion{color:#3ee08f}.piq-badge-out.checkdown{color:#ffd23f}.piq-badge-out.incomplete{color:#fbbf24}.piq-badge-out.int,.piq-badge-out.sack{color:#ff5a5a}
+#whatif{right:12px;bottom:90px;width:min(340px,92vw);z-index:41}
+@media (max-width:700px) and (orientation:portrait){
+  #motion-btn{width:60px;height:60px;left:10px;bottom:84px}
+  #hub-drawer{top:auto;bottom:8px;right:6px;left:6px;width:auto;max-height:46vh}
+  #scorebug{top:86px}
+}
+@media (max-height:500px){
+  #motion-btn{width:52px;height:52px;left:8px;bottom:8px}
+  #hub-drawer{width:min(320px,48vw);max-height:calc(100% - 70px)}
+  #scorebug{top:40px}
+}
+
 /* PWA: keep edge controls clear of the notch / home indicator in installed (standalone) landscape.
    Each max() keeps the existing value, so layouts without safe-area insets (desktop, most browsers) are unchanged. */
 header#hud-top{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
