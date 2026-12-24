@@ -14,9 +14,17 @@ export function createRigKit(THREE, cfg) {
   const seg = (n) => Math.max(3, Math.round(n * SEG));
   const SKINS = [0xf0c7a0, 0xd4a574, 0xb07a4e, 0x8a5a38, 0x5c3a24];
   const BUILDS = {
-    skill: { w: 0.93, d: 0.92, leg: 1.03, arm: 1.0, belly: 0, neck: 0.95 },
-    mid:   { w: 1.02, d: 1.04, leg: 1.0,  arm: 1.03, belly: 0.4, neck: 1.08 },
-    big:   { w: 1.12, d: 1.22,  leg: 0.94, arm: 1.06, belly: 1, neck: 1.2 },
+    skill: { w: 0.93, d: 0.92, leg: 1.03, arm: 1.0, belly: 0, neck: 0.95, pads: 1.0, mask: 2, brace: 0, tape: 0, towel: 0 },
+    mid:   { w: 1.02, d: 1.04, leg: 1.0,  arm: 1.03, belly: 0.4, neck: 1.08, pads: 1.08, mask: 2, brace: 0, tape: 0, towel: 0 },
+    big:   { w: 1.12, d: 1.22,  leg: 0.94, arm: 1.06, belly: 1, neck: 1.2, pads: 1.18, mask: 3, brace: 1, tape: 1, towel: 0 },
+    wr:    { w: 0.90, d: 0.88, leg: 1.06, arm: 1.02, belly: 0, neck: 0.92, pads: 0.92, mask: 2, brace: 0, tape: 0, towel: 0 },
+    db:    { w: 0.91, d: 0.90, leg: 1.05, arm: 1.01, belly: 0, neck: 0.93, pads: 0.94, mask: 2, brace: 0, tape: 0, towel: 0 },
+    rb:    { w: 1.00, d: 1.02, leg: 0.98, arm: 1.04, belly: 0.15, neck: 1.04, pads: 1.02, mask: 2, brace: 0, tape: 0, towel: 0 },
+    te:    { w: 1.06, d: 1.08, leg: 1.02, arm: 1.06, belly: 0.25, neck: 1.1, pads: 1.1, mask: 2, brace: 0, tape: 1, towel: 0 },
+    qb:    { w: 0.96, d: 0.95, leg: 1.05, arm: 1.04, belly: 0, neck: 0.98, pads: 0.9, mask: 2, brace: 0, tape: 0, towel: 1 },
+    lb:    { w: 1.08, d: 1.10, leg: 0.99, arm: 1.08, belly: 0.35, neck: 1.12, pads: 1.14, mask: 3, brace: 0, tape: 0, towel: 0 },
+    ol:    { w: 1.22, d: 1.30, leg: 0.92, arm: 1.12, belly: 1.15, neck: 1.28, pads: 1.28, mask: 4, brace: 1, tape: 1, towel: 0 },
+    dl:    { w: 1.20, d: 1.28, leg: 0.93, arm: 1.12, belly: 1.1, neck: 1.26, pads: 1.26, mask: 4, brace: 1, tape: 1, towel: 0 },
   };
   const THIGH = 0.46, SHIN = 0.43, FOOT = 0.065, UPPER = 0.31, FORE = 0.29;
 
@@ -52,7 +60,7 @@ export function createRigKit(THREE, cfg) {
     const key = team.jersey + '|' + build + '|' + skin; if (sets.has(key)) return sets.get(key);
     const B = BUILDS[build], w = B.w, d = B.d, J = team.jersey, PA = team.pants, ST = team.stripe, SO = team.sock, SK = SKINS[skin];
     const thighL = THIGH * B.leg, shinL = SHIN * B.leg, upL = UPPER * B.arm, foL = FORE * B.arm;
-    const thighR = 0.092 * w, shinR = 0.066 * (0.9 + w * 0.1);
+    const thighR = 0.092 * w * (B.brace ? 1.12 : 1), shinR = 0.066 * (0.9 + w * 0.1) * (B.pads > 1.15 ? 1.12 : 1);
     // hips/pelvis
     const pelvis = merge([{ geo: P.sph, m: M(0, 0.03, 0, 0.2 * w, 0.15, 0.15 * d), color: PA }, { geo: P.cyl, m: M(0, 0.12, 0, 0.19 * w, 0.05, 0.14 * d), color: team.belt || 0x111111 }]);
     const cleat = { geo: P.box, m: M(0, -shinL - 0.025, -0.05, 0.11, 0.065, 0.24), color: 0x15171c };
@@ -61,21 +69,23 @@ export function createRigKit(THREE, cfg) {
     const thighParts = [{ geo: P.cap(thighR, thighL - thighR * 0.6), m: M(0, -thighL / 2, 0), color: PA },
       { geo: P.box, m: M(thighR * 0.97, -thighL / 2, 0, 0.015, thighL * 0.9, 0.035), color: ST }, { geo: P.box, m: M(-thighR * 0.97, -thighL / 2, 0, 0.015, thighL * 0.9, 0.035), color: ST },
       { geo: P.box, m: M(0, -thighL * 0.42, 0.02, thighR * 1.7, thighL * 0.38, 0.04), color: PA }];
+    if (B.brace) thighParts.push({ geo: P.cyl, m: M(0, -thighL + 0.04, 0, thighR * 1.18, 0.07, thighR * 1.18), color: 0x1f2937 });
     let thigh, shin;
     if (SIMPLE) { thigh = merge([...thighParts, ...shinParts.map((p) => ({ ...p, m: new THREE.Matrix4().makeTranslation(0, -thighL, 0).multiply(p.m) }))]); shin = null; }
     else { thigh = merge(thighParts); shin = merge(shinParts); }
     // torso: jersey over shoulder pads, collar + neck
     const torsoParts = [
       { geo: P.cap(0.2, 0.3), m: M(0, 0.32, 0, 1.25 * w, 1, 0.82 * d), color: J },
-      { geo: P.sph, m: M(0, 0.6, 0, 0.44 * w, 0.13, 0.26 * d), color: J },              // pads (wide, rounded)
-      { geo: P.sph, m: M(0.33 * w, 0.59, 0.01, 0.145 * w, 0.12, 0.17 * d), color: J },      // shoulder caps
-      { geo: P.sph, m: M(-0.33 * w, 0.59, 0.01, 0.145 * w, 0.12, 0.17 * d), color: J },
+      { geo: P.sph, m: M(0, 0.6, 0, 0.44 * w * B.pads, 0.13 * B.pads, 0.26 * d), color: J },              // pads (wide, rounded)
+      { geo: P.sph, m: M(0.33 * w, 0.59, 0.01, 0.145 * w * B.pads, 0.12 * B.pads, 0.17 * d), color: J },      // shoulder caps
+      { geo: P.sph, m: M(-0.33 * w, 0.59, 0.01, 0.145 * w * B.pads, 0.12 * B.pads, 0.17 * d), color: J },
       { geo: P.box, m: M(0, 0.58, 0.12 * d, 0.28 * w, 0.08, 0.06), color: J },
       { geo: P.cyl, m: M(0, 0.71, 0, 0.085 * B.neck, 0.05, 0.085 * B.neck), color: ST },  // collar trim
       { geo: P.cyl, m: M(0, 0.78, 0, 0.065 * B.neck, 0.12, 0.065 * B.neck), color: SK },  // neck
       { geo: P.cyl, m: M(0, 0.08, 0, 0.215 * w, 0.06, 0.17 * d), color: J },             // jersey hem
     ];
     if (B.belly) torsoParts.push({ geo: P.sph, m: M(0, 0.2, -0.03, 0.235 * w, 0.2, 0.19 * d * (0.9 + 0.1 * B.belly)), color: J });
+    if (B.towel) torsoParts.push({ geo: P.box, m: M(0.16 * w, 0.18, 0.12 * d, 0.05, 0.16, 0.02), color: 0xf8fafc });
     if (!SIMPLE) torsoParts.push({ geo: P.box, m: M(0.31 * w, 0.62, 0, 0.03, 0.02, 0.3 * d), color: ST }, { geo: P.box, m: M(-0.31 * w, 0.62, 0, 0.03, 0.02, 0.3 * d), color: ST }); // shoulder stripes
     const spine = merge(torsoParts);
     // helmet: shell, centre stripe, side decals, face, 2-bar mask + centre bar, chin strap
@@ -90,6 +100,8 @@ export function createRigKit(THREE, cfg) {
       { geo: P.box, m: M(0, hy - 0.16, -0.12, 0.12, 0.03, 0.07), color: 0xf3f4f6 },           // chin strap cup
       { geo: P.box, m: M(0, hy + 0.02, -0.2, 0.16, 0.045, 0.02), color: 0x1e293b },           // visor strip
     ];
+    if ((B.mask || 2) >= 3) headParts.push({ geo: P.arc, m: M(0, hy - 0.06, -0.055, 0.158, 0.158, 0.165, -Math.PI / 2, 0, 0), color: MK });
+    if ((B.mask || 2) >= 4) headParts.push({ geo: P.cyl, m: M(0.07, hy - 0.07, -0.2, 0.01, 0.12, 0.01), color: MK }, { geo: P.cyl, m: M(-0.07, hy - 0.07, -0.2, 0.01, 0.12, 0.01), color: MK });
     if (!SIMPLE) headParts.push({ geo: P.cyl, m: M(0.198, hy + 0.01, 0.02, 0.06, 0.012, 0.06, 0, 0, Math.PI / 2), color: team.decal },
       { geo: P.cyl, m: M(-0.198, hy + 0.01, 0.02, 0.06, 0.012, 0.06, 0, 0, Math.PI / 2), color: team.decal },
       { geo: P.box, m: M(0.13, hy - 0.11, -0.03, 0.012, 0.012, 0.16, 0.5, 0, 0), color: 0xf3f4f6 }, { geo: P.box, m: M(-0.13, hy - 0.11, -0.03, 0.012, 0.012, 0.16, 0.5, 0, 0), color: 0xf3f4f6 });
@@ -99,6 +111,8 @@ export function createRigKit(THREE, cfg) {
     const upperParts = [{ geo: P.cap(0.085 * w, 0.08), m: M(0, -0.06, 0), color: J }, { geo: P.cyl, m: M(0, -0.12, 0, 0.088 * w, 0.03, 0.088 * w), color: ST },
       { geo: P.cap(0.058 * B.arm, upL - 0.12), m: M(0, -upL / 2 - 0.02, 0), color: SK }];
     const foreParts = [{ geo: P.cap(0.05 * B.arm, foL - 0.1), m: M(0, -foL / 2, 0), color: SK }, { geo: P.cyl, m: M(0, -foL + 0.05, 0, 0.053, 0.05, 0.053), color: 0xf3f4f6 }, glove];
+    if (B.tape) foreParts.push({ geo: P.cyl, m: M(0, -foL + 0.02, 0, 0.058, 0.045, 0.058), color: 0xf8fafc });
+    if (build === 'lb') foreParts.push({ geo: P.cyl, m: M(0, -foL * 0.45, 0, 0.056, 0.04, 0.056), color: 0x111827 });
     let upper, fore;
     if (SIMPLE) { upper = merge([...upperParts, ...foreParts.map((p) => ({ ...p, m: new THREE.Matrix4().makeTranslation(0, -upL, 0).multiply(p.m) }))]); fore = null; }
     else { upper = merge(upperParts); fore = merge(foreParts); }

@@ -527,3 +527,13 @@ Home → 🎯 Practice now builds a rep list:
 - Coverage library adds Cover 5, Cover 6, Cover 8 / 8 Press, Cover 3 Weak Buzz, Cover 4 Palms Press, 5- and 6-man pressure, pre-snap motion (man travel vs zone bump), and post-snap shell rotation.
 - One flagship night broadcast stadium. Service worker shell: `v16-pro1`.
 - Tests: `node tests/v16-scoring.cjs`, `node tests/v16-coverages.cjs`, `node tests/playwright-v16.cjs`.
+
+## v17 — clean HUD, Mental Rep / Rapid Fire / 8-Play, Madden presentation
+
+- **Minimal gameplay screen.** Live play shows the Menu button and a one-line play-call / down-and-distance whisper. Dropdowns, IQ/SIM/Streak, Coach, Hub, shell chips, and the MOTION button are gone from the field.
+- **Full-screen Menu.** Primary modes sit at the top: **Mental Rep** (practice and mastery, full coaching / What-If, optional Play Lock), **Rapid Fire** (auto-advance on correct reads with a ~1.5s banner, pause on mistakes), and **8-Play Graded Series** (rating and summary unchanged). Speed tier, receiver icons, camera, and training tools live in the same overlay.
+- **Real-field vision.** Receiver icon circles stay invisible by default with the same generous tap/hold hitboxes. **Show Receiver Icons** is in the Menu and off by default (`pocketiq3d.showReceiverIcons`).
+- **Auto-flash routes** for ~1.5s on play load. What-If dismisses on Next Rep, new series, and the 8-Play Summary.
+- **Position-specific models** for OL, DL, LB, QB, WR, TE, RB, and DB, with a closer, lower behind-QB camera and a pocket vignette tied to rusher proximity.
+- Service worker shell: `v17-pro1`.
+- Tests: `node tests/playwright-v17.cjs`.
