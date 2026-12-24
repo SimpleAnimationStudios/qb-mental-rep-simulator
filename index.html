@@ -81,13 +81,24 @@
 <div id="free-chip" hidden></div>
 <div id="readkey-chip" hidden></div>
 <div id="pocket-clock" hidden></div>
+
+<div id="key-spot" hidden>KEY</div>
+<aside id="wristband" hidden>
+  <button type="button" id="wb-toggle" class="wb-toggle">Wristband</button>
+  <div class="wb-card">
+    <div class="wb-top"><b id="wb-num">PLAY 1</b><span id="wb-play">—</span></div>
+    <div id="wb-form">—</div>
+    <div id="wb-key">Key: Mike / Field Safety</div>
+    <div id="wb-prog">1 · 2 · 3</div>
+  </div>
+</aside>
+
 <aside id="hub-drawer" hidden>
   <div class="ph"><span>TRAINING HUB</span><button id="hub-close" class="ghost small">✕</button></div>
   <div class="piq-tabs" id="hub-tabs">
     <button class="ghost small on" data-hub="lab">QB Lab</button>
     <button class="ghost small" data-hub="book">Playbook</button>
     <button class="ghost small" data-hub="board">Board</button>
-    <button class="ghost small" data-hub="build">Custom</button>
   </div>
   <div id="hub-body"></div>
 </aside>
@@ -97,6 +108,7 @@
 <section id="result" class="panel" hidden>
   <div class="ph"><span id="res-outcome">—</span><span class="sim" hidden>SIM <b id="sim-score">0</b></span></div>
   <p id="res-why" class="res-why"></p>
+  <p id="res-scoreline" class="res-scoreline"></p>
   <div id="res-extra"></div>
   <div id="res-sections"></div>
   <button type="button" id="res-more-btn" class="ghost small res-more-btn">More details ▾</button>
@@ -107,11 +119,21 @@
   </div>
   <div class="row">
     <button id="replay-btn" class="ghost">Replay</button>
+    <button id="replay-read" class="ghost">Replay Read</button>
     <button id="whatif-btn" class="ghost">What-If</button>
     <button id="history-btn" class="ghost">Progress</button>
     <button id="next-btn" class="primary">Next rep <small>(space)</small></button>
   </div>
   <div id="whatif-list"></div>
+</section>
+
+<section id="key-replay" hidden>
+  <div class="kr-head"><b>Key-defender read</b><span id="kr-delta"></span></div>
+  <p id="kr-note"></p>
+  <div class="kr-controls">
+    <button type="button" id="kr-play" class="ghost small">Pause</button>
+    <input type="range" id="kr-scrub" min="0" max="100" value="0">
+  </div>
 </section>
 
 <section id="history" class="panel" hidden>
@@ -126,57 +148,44 @@
   <button id="reset-btn" class="ghost small">Clear history</button>
 </section>
 
-<section id="menu" hidden>
-  <div class="menu-wrap">
-    <div class="menu-head"><span>MENU</span><button id="menu-close" class="ghost">✕ Close</button></div>
+<section id="menu" class="piq-screen" hidden></section>
+<section id="piq-settings" class="piq-screen" hidden></section>
+<section id="piq-terms" class="piq-screen" hidden></section>
+<section id="piq-progress" class="piq-screen" hidden></section>
+<section id="piq-plan" class="piq-screen" hidden></section>
 
-    <div class="menu-sec">
-      <div class="lbl">Game Mode</div>
-      <div class="menu-row menu-modes-primary" id="menu-series">
-        <button type="button" class="menu-card primary-mode" data-game-mode="mental"><b>Mental Rep</b><span>Practice and mastery. Full post-rep coaching and What-If. Optional Play Lock to rep one concept vs randomized coverages.</span></button>
-        <button type="button" class="menu-card primary-mode" data-game-mode="rapid"><b>Rapid Fire</b><span>Speed and tempo. Auto-advance on correct reads with a ~1.5s banner. Pauses only on mistakes.</span></button>
-        <button type="button" class="menu-card primary-mode" data-game-mode="graded"><b>8-Play Graded Series</b><span>Eight graded plays. Pocket IQ Rating and the series summary stay intact.</span></button>
-      </div>
-      <div class="lbl">Speed tier</div>
-      <div class="menu-row" id="menu-tiers">
-        <button type="button" class="menu-chip" data-diff="youth">Youth</button>
-        <button type="button" class="menu-chip" data-diff="rookie">High School</button>
-        <button type="button" class="menu-chip" data-diff="starter">College</button>
-        <button type="button" class="menu-chip" data-diff="pro">Pro</button>
-      </div>
-      <label class="setting"><input type="checkbox" id="opt-rapid-menu"> Rapid-Fire Auto-Advance</label>
-      <label class="setting"><input type="checkbox" id="opt-lock-menu"> Lock Play vs Random Coverages</label>
-      <label class="setting">Playbook <select id="mode-sel" title="Mode (Passing / Running / Normal)"></select></label>
-      <label class="setting">Speed tier
-        <select id="difficulty" title="Difficulty">
-          <option value="youth">Youth</option><option value="rookie">High School</option><option value="starter" selected>College</option><option value="pro">Pro</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="menu-sec">
-      <div class="lbl">Visuals &amp; Controls</div>
-      <label class="setting"><input type="checkbox" id="opt-icons-menu"> Show Receiver Icons</label>
-      <label class="setting">Camera View <select id="cam-sel"><option value="pulled">Behind QB (default)</option><option value="classic">Classic QB view</option><option value="eye">QB eye level</option></select></label>
-      <label class="setting">Stadium <select id="set-stadium"><option value="flagship">Night Broadcast Stadium</option></select></label>
-      <label class="setting">Graphics <select id="gfx-sel"><option value="auto">Auto (adaptive)</option><option value="high">High</option><option value="low">Low</option></select> <small id="gfx-note"></small></label>
-      <label class="setting"><input type="checkbox" id="opt-quiz-menu"> Optional pre-snap quiz (off by default)</label>
-    </div>
-
-    <div class="menu-sec">
-      <div class="lbl">Training &amp; Stats</div>
-      <div class="menu-row">
-        <button type="button" id="menu-progress" class="ghost">Progress / Analytics</button>
-        <button type="button" id="menu-lab" class="ghost">QB Lab</button>
-        <button type="button" id="menu-book" class="ghost">Playbook</button>
-        <button type="button" id="menu-custom" class="ghost">Custom Builder</button>
-        <button type="button" id="menu-export" class="ghost">Coach Export</button>
-      </div>
-      <div class="lbl">Mode</div>
-      <div id="menu-modes"></div>
-    </div>
+<div id="legacy-stubs" hidden>
+  <button id="menu-close-stub" type="button">Close</button>
+  <div id="menu-series">
+    <button type="button" data-game-mode="mental">Mental Rep</button>
+    <button type="button" data-game-mode="rapid">Rapid Fire</button>
+    <button type="button" data-game-mode="graded">8-Play Graded Series</button>
   </div>
-</section>
+  <div id="menu-tiers">
+    <button type="button" data-diff="youth">Youth</button>
+    <button type="button" data-diff="rookie">High School</button>
+    <button type="button" data-diff="starter">College</button>
+    <button type="button" data-diff="pro">Pro</button>
+  </div>
+  <input type="checkbox" id="opt-rapid-menu">
+  <input type="checkbox" id="opt-lock-menu">
+  <input type="checkbox" id="opt-icons-menu">
+  <input type="checkbox" id="opt-quiz-menu">
+  <select id="mode-sel" title="Mode (Passing / Running / Normal)"></select>
+  <select id="difficulty" title="Difficulty">
+    <option value="youth">Youth</option><option value="rookie">High School</option><option value="starter" selected>College</option><option value="pro">Pro</option>
+  </select>
+  <select id="cam-sel"><option value="pulled">Behind QB (default)</option><option value="classic">Classic QB view</option><option value="eye">QB eye level</option></select>
+  <select id="set-stadium"><option value="flagship">Night Broadcast Stadium</option></select>
+  <select id="gfx-sel"><option value="auto">Auto (adaptive)</option><option value="high">High</option><option value="low">Low</option></select>
+  <small id="gfx-note"></small>
+  <button type="button" id="menu-progress">Progress</button>
+  <button type="button" id="menu-lab">QB Lab</button>
+  <button type="button" id="menu-book">Playbook</button>
+  <button type="button" id="menu-custom">Custom</button>
+  <button type="button" id="menu-export">Export</button>
+  <div id="menu-modes"></div>
+</div>
 
 <section id="designer" class="panel" hidden></section>
 
@@ -197,6 +206,7 @@
 <script src="js/audible-ev.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/grading.js"></script>
+<script src="js/rating.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/analytics.js"></script>
 <script src="js/session.js"></script>
@@ -207,9 +217,13 @@
 <script src="js/customplay.js"></script>
 <script src="js/practice.js"></script>
 <script src="js/routeart.js"></script>
+<script src="js/terms.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/audio.js"></script>
 <script type="module" src="js/game3d.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/v16ui.js"></script>
+<script src="js/v18ui.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

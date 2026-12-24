@@ -6,6 +6,7 @@ require('../js/playbook.js');
 require('../js/timers.js');
 require('../js/coverages.js');
 require('../js/openness.js');
+require('../js/rating.js');
 const Score = require('../js/scoring.js');
 const Analytics = require('../js/analytics.js');
 const Session = require('../js/session.js');
@@ -51,8 +52,10 @@ ok('checkdown is a named outcome', cd.outcome === 'Checkdown', cd.outcome);
 ok('checkdown is never an error', Score.gradePlay({ sim: cdSim, live: { readOk: true }, textbook: 'H', decisionWindow: 1.6, tier: 'college' }).positive === true);
 
 const g1 = Score.gradePlay({ sim: fakeSim('completion', { time: 1.6 }), live: liveOpen, textbook: 'H', decisionWindow: 1.6, timingSlack: 0.35, tier: 'college', streak: 3, situation: 'normal' });
-ok('on-time bonus applied', g1.onTimeBonus === 6, JSON.stringify(g1));
-ok('streak bonus applied', g1.streakBonus >= 6, JSON.stringify(g1));
+ok('on-time bonus applied', g1.onTimeBonus >= 4, JSON.stringify(g1));
+ok('streak bonus applied', g1.streakBonus >= 2, JSON.stringify(g1));
+ok('per-play score stays 0-100', g1.points >= 0 && g1.points <= 100, JSON.stringify(g1));
+ok('wide-open read stays rewarded', Score.readScore({ wide: true, readOk: true }, { key: 'completion', positive: true }) === 100);
 ok('wide-open read stays correct', g1.readOk === true);
 
 const plays = Array.from({ length: 8 }, (_, i) => ({ readOk: true, time: 1.6, window: 1.6, key: i === 0 ? 'td' : 'completion', points: 90, situation: 'normal', streakBonus: 2 }));

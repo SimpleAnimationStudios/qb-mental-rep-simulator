@@ -8,10 +8,10 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   const TIERS = {
-    youth:   { id: 'youth',   label: 'Youth',        diff: 'youth',   speed: 0.82, tempo: 0.88, window: 1.22, sack: 1.28, react: 0.50, disc: 0.55, disguise: 0,    intMul: 0.45, timingSlack: 0.75, pocketMul: 1.45 },
-    hs:      { id: 'hs',      label: 'High School',  diff: 'rookie',  speed: 0.90, tempo: 0.94, window: 1.10, sack: 1.14, react: 0.40, disc: 0.70, disguise: 0,    intMul: 0.60, timingSlack: 0.60, pocketMul: 1.30 },
+    youth:   { id: 'youth',   label: 'Youth',        diff: 'youth',   speed: 0.82, tempo: 0.88, window: 1.35, sack: 1.35, react: 0.50, disc: 0.55, disguise: 0,    intMul: 0.45, timingSlack: 0.75, pocketMul: 1.45 },
+    hs:      { id: 'hs',      label: 'High School',  diff: 'rookie',  speed: 0.90, tempo: 0.94, window: 1.15, sack: 1.15, react: 0.40, disc: 0.70, disguise: 0,    intMul: 0.60, timingSlack: 0.60, pocketMul: 1.30 },
     college: { id: 'college', label: 'College',      diff: 'starter', speed: 1.00, tempo: 1.00, window: 1.00, sack: 1.00, react: 0.30, disc: 0.82, disguise: 0.40, intMul: 1.00, timingSlack: 0.40, pocketMul: 1.00 },
-    pro:     { id: 'pro',     label: 'Pro',          diff: 'pro',     speed: 1.12, tempo: 1.08, window: 0.86, sack: 0.88, react: 0.20, disc: 0.95, disguise: 0.85, intMul: 1.40, timingSlack: 0.25, pocketMul: 0.85 },
+    pro:     { id: 'pro',     label: 'Pro',          diff: 'pro',     speed: 1.12, tempo: 1.08, window: 0.85, sack: 0.85, react: 0.20, disc: 0.95, disguise: 0.85, intMul: 1.40, timingSlack: 0.25, pocketMul: 0.85 },
   };
   const DIFF_TO_TIER = { youth: 'youth', rookie: 'hs', starter: 'college', pro: 'pro' };
 
@@ -78,6 +78,7 @@
       const cov = D && D.COVERAGES[p.coverage];
       const d = defaultsFor(p, cov);
       if (p.decisionWindow == null) p.decisionWindow = d.decisionWindow;
+      if (p.idealWindowMs == null) p.idealWindowMs = Math.round((p.idealTime != null ? p.idealTime : d.decisionWindow) * 1000);
       if (p.catchTime == null) p.catchTime = d.catchTime;
       if (p.sackTime == null) p.sackTime = d.sackTime;
       if (p.motion == null) p.motion = /stick|mesh|smash|flood|trips|dagger/i.test((p.name || '') + (p.id || ''));
@@ -94,7 +95,12 @@
     return clamp(100 * (1 - Math.abs((decisionTime || 0) - window) / Math.max(0.6, window)), 0, 100);
   }
 
-  const api = { TIERS, DIFF_TO_TIER, tierOf, defaultsFor, applyToPlay, stampPlays, onTime, pctOfIdeal, coverageSackMul, conceptKind };
+  function ratioOfIdeal(decisionTime, window) {
+    if (!window) return 0;
+    return +(100 * (decisionTime || 0) / window).toFixed(1);
+  }
+
+  const api = { TIERS, DIFF_TO_TIER, tierOf, defaultsFor, applyToPlay, stampPlays, onTime, pctOfIdeal, ratioOfIdeal, coverageSackMul, conceptKind };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QBTimers = api;
 })(typeof window !== 'undefined' ? window : globalThis);

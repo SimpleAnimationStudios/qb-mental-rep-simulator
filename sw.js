@@ -7,7 +7,7 @@
  * - Updates: a changed sw.js installs the new cache in the background and waits. The page shows an "Update ready"
  *   button; nothing reloads mid-rep unless the player taps it. Closing every Pocket IQ window/tab also applies it.
  * - Bump VERSION whenever any precached file changes (tests/pwa-check.cjs verifies the list covers every runtime file). */
-const VERSION = 'v17-pro1';
+const VERSION = 'v18-pro1';
 const PREFIX = 'pocketiq3d-shell-';
 const CACHE = PREFIX + VERSION;
 const ASSETS = [
@@ -31,6 +31,7 @@ const ASSETS = [
   'js/audible-ev.js',
   'js/modes.js',
   'js/grading.js',
+  'js/rating.js',
   'js/scoring.js',
   'js/analytics.js',
   'js/session.js',
@@ -45,6 +46,10 @@ const ASSETS = [
   'js/rig3d.js',
   'js/hub.js',
   'js/v16ui.js',
+  'js/terms.js',
+  'js/daily.js',
+  'js/audio.js',
+  'js/v18ui.js',
   'js/analysis-worker.js',
   'vendor/three.module.js',
   'icons/icon-192.png',

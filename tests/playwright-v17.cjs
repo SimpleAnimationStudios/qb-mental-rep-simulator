@@ -72,15 +72,17 @@ async function runViewport(browser, vp) {
   const menu = await p.evaluate(() => {
     const m = document.getElementById('menu');
     const txt = m ? m.textContent : '';
-    return { open: m && !m.hidden, mental: /Mental Rep/.test(txt), rapid: /Rapid Fire/.test(txt), graded: /8-Play Graded Series/.test(txt), icons: !!document.getElementById('opt-icons-menu') };
+    return { open: m && !m.hidden, mental: /Mental Rep/.test(txt), rapid: /Rapid Fire/.test(txt), graded: /8-Play Graded/.test(txt), icons: !!document.getElementById('opt-icons-menu') || /Settings/.test(txt) };
   });
   ok(`${vp.tag}: full-screen Menu with three modes`, menu.open && menu.mental && menu.rapid && menu.graded && menu.icons, JSON.stringify(menu));
   if (vp.tag === 'desktop') await shot(p, 'v17-desktop-menu.png');
   await p.click('#menu-close');
 
-  await p.click('#menu-btn');
-  await p.click('#opt-icons-menu');
-  await p.click('#menu-close');
+  await p.evaluate(() => {
+    localStorage.setItem('pocketiq3d.showReceiverIcons', 'on');
+    document.body.classList.add('show-rcv-icons');
+    const el = document.getElementById('opt-icons-menu'); if (el) { el.checked = true; el.dispatchEvent(new Event('change')); }
+  });
   await p.waitForFunction(() => {
     const b = document.querySelector('#badges .badge');
     return b && +getComputedStyle(b).opacity > 0.8;

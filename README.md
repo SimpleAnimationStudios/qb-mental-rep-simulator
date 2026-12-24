@@ -537,3 +537,15 @@ Home → 🎯 Practice now builds a rep list:
 - **Position-specific models** for OL, DL, LB, QB, WR, TE, RB, and DB, with a closer, lower behind-QB camera and a pocket vignette tied to rusher proximity.
 - Service worker shell: `v17-pro1`.
 - Tests: `node tests/playwright-v17.cjs`.
+
+## v18 — compact mental-rep shell, Pocket IQ scoring, wristband, daily challenge
+
+Pocket IQ 3D is a quarterback mental-training tool: read recognition, progression discipline, release timing, and ball security under pressure.
+
+- **Three matching screens.** Launch menu, in-game Menu, and Settings share one compact layout and turf-night palette (emerald actions, gold ranked/daily, cyan read cues, coral pressure warnings).
+- **Play Now.** Mental Rep and Rapid Fire stay unranked. **8-Play Graded** and **Daily Challenge** update the persistent Pocket IQ Rating (0–100): exponentially weighted average of the last 10 graded series, plus per-tier ratings and a 30-day delta.
+- **Per-rep score.** 60% read / live-openness (wide-open throws stay rewarded), 25% decision speed vs tier-scaled `idealWindowMs`, 15% ball security with on-time and streak bonuses. Graded series apply clutch multipliers (3rd down / red zone 1.15×, 4th down / 2-minute 1.25×).
+- **On-field tools.** Pre-snap QB wristband, Game-Plan Drill, personal terminology (local rename + JSON backup), Progress & Heatmap with Fix My Weakest Read, 3D key-defender slow-mo replay, date-seeded Daily Challenge with a copyable share card, and zero-asset Web Audio cues.
+- Custom Builder, Coach Export, and coach/team surfaces are removed from the player UI.
+- Service worker shell: `v18-pro1`.
+- Tests: `node tests/v18-unit.cjs`, `node tests/playwright-v18.cjs`.
