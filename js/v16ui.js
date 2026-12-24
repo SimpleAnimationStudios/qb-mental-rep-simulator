@@ -168,6 +168,8 @@
     dismissWhatIf();
     const locked = lockedCard();
     if (locked) { q.startPlay(locked); showScorebug(); return; }
+    const plan = S.gamePlan || (window.QB18 && window.QB18.state && window.QB18.state.plan);
+    if (plan && plan.on && Session.gamePlanCard) { q.startPlay(Session.gamePlanCard(plan)); showScorebug(); return; }
     if (S.practice) {
       const card = Session.practiceCard({ concept: window.PocketHub && window.PocketHub.S && window.PocketHub.S.active && window.PocketHub.S.active.practice && window.PocketHub.S.active.practice.concept });
       q.startPlay(card); showScorebug(); return;
@@ -201,18 +203,24 @@
     dismissWhatIf(); cancelRapid();
     if ($('result')) $('result').hidden = true;
     const scored = Score.sessionScore(S.plays);
-    const upd = Score.updateRating(P.rating, { plays: S.plays, tier: (Q() && Q().state.diff) || 'college' }, { graded: !S.practice, practice: S.practice });
+    const tier = (window.QBTimers && window.QBTimers.tierOf((Q() && Q().state.diff) || 'starter').id) || 'college';
+    const daily = !!(S.series && S.series.daily);
+    const upd = Score.updateRating(P.rating, { plays: S.plays, tier, daily }, { graded: !S.practice, practice: S.practice });
     if (!upd.skipped) { P.rating = upd.rating; save(P); }
+    if (daily && window.QBDaily) window.QBDaily.record(S.series.date, { score: scored.avg, avgMs: scored.avgMs, tier });
     const rank = Score.rankOf(P.rating);
-    const rows = S.plays.map((p, i) => `<tr><td>${i + 1}</td><td><span class="piq-badge-out ${p.key}">${p.outcome}</span></td><td>${(p.time || 0).toFixed(2)}s / ${(p.window || 0).toFixed(1)}s</td><td>${p.points}</td><td><button class="ghost tiny" data-replay="${i}">Replay</button></td></tr>`).join('');
+    const rows = S.plays.map((p, i) => `<tr><td>${i + 1}</td><td><span class="piq-badge-out ${p.key}">${p.outcome}</span></td><td>${p.ratioPct != null ? p.ratioPct + '% · ' : ''}${Math.round((p.rawMs != null ? p.rawMs : (p.time || 0) * 1000))} ms</td><td>${p.points}</td><td><button class="ghost tiny" data-replay="${i}">Replay</button></td></tr>`).join('');
+    const share = daily && window.QBDaily ? window.QBDaily.shareCard({ plays: S.plays, score: scored.avg, avgMs: scored.avgMs, date: S.series.date }) : '';
     box.hidden = false;
-    box.innerHTML = `<div class="ph"><span>8-PLAY SUMMARY</span></div>
-      <p>Session score <b>${Math.round(scored.total)}</b> · streak bonus ${scored.streakBonus} · Pocket IQ <b>${Math.round(P.rating)}</b> · ${rank.label}</p>
-      <table class="piq-sum"><tr><th>#</th><th>Outcome</th><th>Decision</th><th>Pts</th><th></th></tr>${rows}</table>
+    box.innerHTML = `<div class="ph"><span>${daily ? 'DAILY CHALLENGE' : '8-PLAY SUMMARY'}</span></div>
+      <p>Series rating <b>${Math.round(scored.avg)}</b> · Pocket IQ <b>${Math.round(P.rating)}</b> · ${rank.label} · avg ${Math.round(scored.avgMs)} ms</p>
+      <table class="piq-sum"><tr><th>#</th><th>Outcome</th><th>Release</th><th>Pts</th><th></th></tr>${rows}</table>
+      ${share ? `<pre id="share-card" class="piq-note">${share}</pre><button class="ghost" id="share-copy">Copy share card</button>` : ''}
       <div class="row"><button class="primary" id="series-again">Again</button><button class="ghost" id="series-home">Close</button></div>`;
     Analytics.recordSession({ at: new Date().toISOString(), rating: P.rating, total: scored.total, rank: rank.label, n: S.plays.length, graded: !S.practice });
     Analytics.upsertProfile({ id: P.profile, name: P.profile, rating: P.rating, avgDecision: Analytics.dashboard().avgDecision, coverageAcc: null, td: Analytics.dashboard().outcomes.Touchdown, int: Analytics.dashboard().outcomes.Interception });
-    $('series-again').onclick = () => { box.hidden = true; startSeries({ practice: S.practice, mode: P.seriesMode }); };
+    $('series-again').onclick = () => { box.hidden = true; if (daily && window.QB18) window.QB18.startDaily(); else startSeries({ practice: S.practice, mode: P.seriesMode }); };
+    const cp = $('share-copy'); if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(share); } catch (e) {} };
     $('series-home').onclick = () => { box.hidden = true; };
     box.querySelectorAll('[data-replay]').forEach((b) => (b.onclick = () => { const q = Q(); if (q) { q.state.replay = null; $('replay-btn').click(); } }));
     const chip = $('piq-rating'); if (chip) chip.textContent = Math.round(P.rating);
@@ -224,7 +232,8 @@
     const graded = Score.gradePlay({
       sim, live, textbook: g.correct, decisionWindow: (play && (play.decisionWindow || play.idealTime)) || g.ideal,
       timingSlack: 0.35, tier: (Q() && Q().state.diff) || 'college', situation: (play && play.situation) || 'normal',
-      streak: S.streak, los: Q() && Q().state.dd && Q().state.dd.los,
+      streak: S.streak, los: Q() && Q().state.dd && Q().state.dd.los, dd: Q() && Q().state.dd, graded: !S.practice,
+      decisionWindow: Score.idealWindow(play, (Q() && Q().state.diff) || 'college'),
     });
     if (graded.readOk && graded.positive) S.streak++; else S.streak = 0;
     const row = Object.assign({ play: play && play.id, concept: play && play.name, coverage: sim.cov && (sim.cov.variant || sim.cov.shell), thrown, at: new Date().toISOString(), idealPct: Timers.pctOfIdeal(graded.time, graded.window) }, graded);

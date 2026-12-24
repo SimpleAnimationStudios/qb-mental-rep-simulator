@@ -45,13 +45,32 @@
 
   function situationOf(id) { return SITUATIONS.find((s) => s.id === id) || SITUATIONS[0]; }
 
+  const CLUTCH_SCRIPT = [
+    { situation: 'normal', down: 1, togo: 10, los: 28 },
+    { situation: 'normal', down: 2, togo: 7, los: 34 },
+    { situation: 'thirdLong', down: 3, togo: 11, los: 42 },
+    { situation: 'normal', down: 1, togo: 10, los: 47 },
+    { situation: 'redzone', down: 1, togo: 8, los: 86 },
+    { situation: 'thirdLong', down: 3, togo: 6, los: 61 },
+    { situation: 'twomin', down: 2, togo: 7, los: 48 },
+    { situation: 'fourth', down: 4, togo: 3, los: 72 },
+  ];
+
+  function clutchDd(i, sit, rng) {
+    if (sit) return { down: sit.down, togo: sit.togo, los: sit.los, situation: sit.id };
+    const row = CLUTCH_SCRIPT[i % CLUTCH_SCRIPT.length];
+    const jitter = Math.floor((rng() - 0.5) * 4);
+    return { down: row.down, togo: Math.max(1, row.togo + jitter), los: clampLos(row.los + jitter), situation: row.situation };
+  }
+  function clampLos(v) { return Math.max(8, Math.min(92, v)); }
+
   function buildSeries(opts) {
     opts = opts || {};
     const rng = opts.rng || Math.random;
     const mode = opts.mode || 'random';
     const plays = [];
-    const pool = passPlays();
-    const covs = covKeys();
+    const pool = (opts.playPool && opts.playPool.length) ? opts.playPool : passPlays();
+    const covs = (opts.coverages && opts.coverages.length) ? opts.coverages : covKeys();
     const sit = opts.situation ? situationOf(opts.situation) : null;
     const focus = (Analytics && Analytics.focusAreas()) || [];
     const custom = opts.customPlays || [];
@@ -67,7 +86,7 @@
       } else play = pool[Math.floor(rng() * pool.length)] || pool[0];
 
       let coverage = play.coverage, pressure = play.pressure || 'NONE';
-      if (mode === 'random' || mode === 'adaptive' || mode === 'situational') {
+      if (mode === 'random' || mode === 'adaptive' || mode === 'situational' || mode === 'daily' || opts.daily) {
         coverage = covs[Math.floor(rng() * covs.length)];
         if (mode === 'adaptive' && focus.length) {
           const weak = focus.find((f) => f.kind === 'coverage');
@@ -78,13 +97,17 @@
           }
         }
       }
-      if (sit && sit.pressure) pressure = rng() < 0.5 ? 'FIVE' : 'SIX';
+      if ((sit && sit.pressure) || (opts.blitzes && opts.blitzes.length)) {
+        const poolB = (opts.blitzes && opts.blitzes.length) ? opts.blitzes : ['FIVE', 'SIX', 'MUG', 'FIRE'];
+        pressure = poolB[Math.floor(rng() * poolB.length)];
+      }
       const card = applyLook(play, coverage, pressure);
-      card.situation = sit ? sit.id : 'normal';
-      card.dd = sit ? { down: sit.down, togo: sit.togo, los: sit.los } : null;
+      const dd = clutchDd(i, sit, rng);
+      card.situation = sit ? sit.id : dd.situation;
+      card.dd = { down: dd.down, togo: dd.togo, los: dd.los };
       plays.push(card);
     }
-    return { mode, situation: sit && sit.id, plays, len: SERIES_LEN, graded: true, practice: false };
+    return { mode, situation: sit && sit.id, plays, len: SERIES_LEN, graded: true, practice: false, daily: !!opts.daily, date: opts.date || null };
   }
 
   function lockCard(play, opts) {
@@ -92,7 +115,19 @@
     const rng = opts.rng || Math.random;
     const covs = (opts.coverages && opts.coverages.length) ? opts.coverages : covKeys();
     const coverage = covs[Math.floor(rng() * covs.length)] || (play && play.coverage);
-    return applyLook(play, coverage, (play && play.pressure) || 'NONE');
+    let pressure = (play && play.pressure) || 'NONE';
+    if (opts.blitzes && opts.blitzes.length && rng() < 0.55) pressure = opts.blitzes[Math.floor(rng() * opts.blitzes.length)];
+    return applyLook(play, coverage, pressure);
+  }
+
+  function gamePlanCard(plan, opts) {
+    opts = opts || {};
+    const rng = opts.rng || Math.random;
+    const ids = (plan && plan.plays) || [];
+    const pool = passPlays().filter((p) => ids.includes(p.id) || ids.includes(p.name));
+    const src = pool.length ? pool : passPlays();
+    const play = src[Math.floor(rng() * src.length)];
+    return lockCard(play, { rng, coverages: plan && plan.coverages, blitzes: plan && plan.blitzes });
   }
 
   function practiceCard(opts) {
@@ -113,7 +148,7 @@
     return `PLAY ${n}/${SERIES_LEN}`;
   }
 
-  const api = { SERIES_LEN, MODES, SITUATIONS, buildSeries, practiceCard, lockCard, hudLabel, passPlays, situationOf };
+  const api = { SERIES_LEN, MODES, SITUATIONS, buildSeries, practiceCard, lockCard, gamePlanCard, hudLabel, passPlays, situationOf, CLUTCH_SCRIPT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QBSession = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -157,6 +157,7 @@
     return [{ id: 'all', label: 'Full playbook' }].concat(names.map((n) => ({ id: 'c:' + n, label: n })));
   }
   function showHome() {
+    if (window.QB18 && window.QB18.mountLaunch) { closeSheet(); window.QB18.mountLaunch(); return; }
     closeSheet(); let h = $('pi-home'); if (!h) { h = el('div'); h.id = 'pi-home'; document.body.appendChild(h); }
     const mode = P.prefs.mode || M.getMode(); P.prefs.mode = mode;
     const quiz = localStorage.getItem('pocketiq3d.quizMode') === 'on';
@@ -612,6 +613,7 @@
     const params = new URLSearchParams(location.search);
     // automated suites predating v8 drive the sim directly; they get the classic screen unless ?home=1 is passed
     if (params.get('home') === '1' || (!navigator.webdriver && params.get('home') !== '0')) showHome(); else hud();
+    window.addEventListener('pocketiq:v18', () => { if (params.get('home') === '1' || (!navigator.webdriver && params.get('home') !== '0')) showHome(); });
     Object.assign(window.PocketHub, { showHome, hideHome, startSession, showSummary, showFilm, showPractice, showBoard, showAch, endSession, summarize, traits, diagram, simFor, reload: () => (P = load()) });
   }
   if (window.__qb3d) boot(); else window.addEventListener('pocketiq:ready', boot, { once: true });

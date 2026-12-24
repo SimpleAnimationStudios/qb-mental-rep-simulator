@@ -8,7 +8,7 @@
   const ls = () => (typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {} });
 
   function blank() {
-    return { reps: [], sessions: [], byCoverage: {}, byConcept: {}, outcomes: { Touchdown: 0, Completion: 0, Checkdown: 0, Incomplete: 0, Interception: 0, Sack: 0 } };
+    return { reps: [], sessions: [], byCoverage: {}, byConcept: {}, byPair: {}, outcomes: { Touchdown: 0, Completion: 0, Checkdown: 0, Incomplete: 0, Interception: 0, Sack: 0 } };
   }
   function load() {
     try { const p = JSON.parse(ls().getItem(KEY)); return p && p.reps ? Object.assign(blank(), p) : blank(); } catch (e) { return blank(); }
@@ -28,6 +28,9 @@
     if (rec.outcome && a.outcomes[rec.outcome] != null) a.outcomes[rec.outcome]++;
     bump(a.byCoverage, rec.coverage || rec.variant || 'unknown', rec);
     bump(a.byConcept, rec.concept || rec.play || 'unknown', rec);
+    const ck = (rec.coverage || 'unknown') + '|' + (rec.concept || rec.play || 'unknown');
+    a.byPair = a.byPair || {};
+    bump(a.byPair, ck, rec);
     save(a);
     return a;
   }
@@ -71,6 +74,30 @@
     return cov.concat(con).filter((x) => x.n >= 1).sort((x, y) => y.score - x.score).slice(0, 3);
   }
 
+  function heatmap(src) {
+    const a = src || load();
+    const pairs = a.byPair || {};
+    const coverages = [...new Set(Object.keys(pairs).map((k) => k.split('|')[0]))];
+    const concepts = [...new Set(Object.keys(pairs).map((k) => k.split('|')[1]))];
+    const cells = [];
+    coverages.forEach((c) => concepts.forEach((n) => {
+      const row = pairs[c + '|' + n];
+      if (!row) return;
+      cells.push({ coverage: c, concept: n, n: row.n, acc: row.n ? row.correct / row.n : 0, avgMs: row.n ? Math.round(1000 * row.time / row.n) : 0 });
+    }));
+    return { coverages, concepts, cells };
+  }
+
+  function weakestCoverages(limit) {
+    const a = load();
+    const rows = Object.entries(a.byCoverage || {}).map(([id, row]) => ({ id, n: row.n, acc: row.n ? row.correct / row.n : 0, score: weakness(row) }));
+    rows.sort((x, y) => y.score - x.score);
+    const out = rows.slice(0, limit || 3).map((r) => r.id);
+    const fallback = ['cover3', 'cover2', 'cover4', 'cover1', 'cover0'];
+    fallback.forEach((k) => { if (out.length < (limit || 3) && !out.includes(k)) out.push(k); });
+    return out.slice(0, limit || 3);
+  }
+
   function profiles() {
     try { return JSON.parse(ls().getItem(PROFILE_KEY) || '[]'); } catch (e) { return []; }
   }
@@ -107,7 +134,7 @@
     return true;
   }
 
-  const api = { KEY, PROFILE_KEY, load, save, recordRep, recordSession, dashboard, focusAreas, profiles, upsertProfile, compareProfiles, exportJSON, exportCSV, importJSON, blank };
+  const api = { KEY, PROFILE_KEY, load, save, recordRep, recordSession, dashboard, focusAreas, heatmap, weakestCoverages, profiles, upsertProfile, compareProfiles, exportJSON, exportCSV, importJSON, blank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QBAnalytics = api;
 })(typeof window !== 'undefined' ? window : globalThis);

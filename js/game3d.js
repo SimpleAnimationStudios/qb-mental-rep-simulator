@@ -62,6 +62,20 @@ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 40, bottom: -36, n
 sun.shadow.bias = -0.00045;
 sun.shadow.radius = LIGHT ? 1 : 2.2;
 scene.add(sun, sun.target);
+const keyRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.55, 2.25, 48),
+  new THREE.MeshBasicMaterial({ color: 0x5cf6ff, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+);
+keyRing.rotation.x = -Math.PI / 2;
+keyRing.visible = false;
+keyRing.renderOrder = 8;
+scene.add(keyRing);
+const keyBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.08, 0.08, 3.4, 10),
+  new THREE.MeshBasicMaterial({ color: 0x3ee0ff, transparent: true, opacity: 0.55, depthWrite: false })
+);
+keyBeam.visible = false;
+scene.add(keyBeam);
 const fill = new THREE.DirectionalLight(0x9ec4ff, 0.42); fill.position.set(30, 18, -40); scene.add(fill);
 const rim = new THREE.DirectionalLight(0xffd7a1, 0.38); rim.position.set(-12, 10, 28); scene.add(rim);
 
@@ -741,7 +755,10 @@ function rebuildSim() {
   const sim = E.createSim(play, Math.random, simOpts());
   state.sim = sim; clearOverlay(); buildActors(sim); snapshotPrev(); setClock(0, sim.sackTime);
   $('prot-grp').hidden = play.type === 'run'; $('b-prot').hidden = play.type === 'run'; protSel.value = sim.protId || 'BOB'; syncProtButtons();
-  $('concept').textContent = `${state.audible ? state.orig.name + ' → ' : ''}${play.name.replace(' (audible)', '')} · ${D.FORMATIONS[play.formation].name}`;
+  const Terms = window.QBTerms;
+  const pname = Terms ? Terms.playName(play) : play.name.replace(' (audible)', '');
+  const fname = Terms ? Terms.formationName(play.formation) : D.FORMATIONS[play.formation].name;
+  $('concept').textContent = `${state.audible && Terms ? Terms.playName(state.orig) + ' → ' : (state.audible ? state.orig.name + ' → ' : '')}${pname} · ${fname}`;
   const mb = $('motion-btn'); if (mb) mb.hidden = true;
 }
 protSel.addEventListener('change', () => (state.protTouched = true));
@@ -782,7 +799,7 @@ function renderMenu() {
 }
 renderMenu();
 $('menu-btn').onclick = () => { renderMenu(); $('menu').hidden = !$('menu').hidden; };
-$('menu-close').onclick = () => ($('menu').hidden = true);
+{ const mc = $('menu-close') || $('menu-close-stub'); if (mc) mc.onclick = () => ($('menu').hidden = true); }
 $('menu-progress').onclick = () => { $('menu').hidden = true; updateStats(); $('history').hidden = false; };
 // v6 settings in the ☰ menu: Camera + Graphics (persisted)
 $('cam-sel').value = camMode(); $('cam-sel').onchange = (e) => { localStorage.setItem('pocketiq3d.camera', e.target.value); };
@@ -828,7 +845,7 @@ function nextPlay(forced) {
   rebuildSim();
   const sim = state.sim;
   setTimeout(() => { if (state.sim === sim && sim.phase === 'presnap') precompute(sim); }, 0); // v10: start the worker analysis pre-snap
-  state.dd = { down: play.togo ? 3 : 1 + Math.floor(Math.random() * 3), togo: play.togo || [3, 5, 7, 8, 10, 6][Math.floor(Math.random() * 6)], los: 20 + Math.floor(Math.random() * 35) };
+  state.dd = (forced && forced.dd) ? forced.dd : { down: play.togo ? 3 : 1 + Math.floor(Math.random() * 3), togo: play.togo || [3, 5, 7, 8, 10, 6][Math.floor(Math.random() * 6)], los: 20 + Math.floor(Math.random() * 35) };
   placeField(state.dd.los, state.dd.togo);
   document.querySelectorAll('#presnap .choice').forEach((b) => b.classList.remove('selected'));
   $('result').hidden = true; $('presnap').hidden = false; $('presnap').classList.remove('live'); closePops(); $('call-chip').hidden = true; $('history').hidden = true; $('snap-btn').disabled = false;
@@ -842,6 +859,7 @@ function nextPlay(forced) {
   else setPhase(`PRE-SNAP QUIZ · ${cfg.label.toUpperCase()} · optional ID · then SNAP`);
   state.view = 'qb'; state.yawTarget = 0; $('view-btn').textContent = 'Coach view';
   flashRoutes();
+  try { window.dispatchEvent(new CustomEvent('pocketiq:play', { detail: { play, sim } })); } catch (e) {}
   void sim;
 }
 
@@ -860,6 +878,7 @@ function buildActors(sim) {
 function doSnap() {
   const sim = state.sim; if (!sim || sim.phase !== 'presnap') return;
   E.snap(sim);
+  try { window.dispatchEvent(new Event('pocketiq:snap')); } catch (e) {}
   state._routeFlashUntil = 0; state.routeAlpha = 1; setRoutes(false);
   precompute(sim); // v10: async (worker) — never blocks the frame loop
   closePops(); $('presnap').classList.add('live'); $('snap-btn').disabled = true;
@@ -877,6 +896,7 @@ function doSnap() {
 
 function throwTo(id, opt) {
   const sim = state.sim; if (!sim || sim.phase !== 'live') return;
+  try { window.dispatchEvent(new CustomEvent('pocketiq:throw', { detail: { id } })); } catch (e) {}
   const lead = (Pad && Pad.state && Pad.state.connected) ? Pad.state.lead : (state.passLead || null);
   const kind = (opt && opt.type) || state.passType || 'touch';
   if (E.throwTo(sim, id, { type: kind, lead })) { setPhase(`Ball out to ${id} · ${kind}`); markBadge(id, 'thrown'); }
@@ -1064,8 +1084,30 @@ function updateStats() {
 // ---------------- replay ----------------
 function startReplay() {
   if (!state.rec.length) return;
-  state.replay = { i: 0, t: 0 };
+  state.replay = { i: 0, t: 0, speed: 1, paused: false };
   setView('coach');
+}
+function startKeyReplay() {
+  if (!state.rec.length) return;
+  const sim = state.sim;
+  const throwT = (sim && sim.throwInfo && sim.throwInfo.time) || 1.6;
+  const t0 = Math.max(0, throwT - 1.8);
+  state.keyReplay = true;
+  state.replay = { i: 0, t: t0, speed: 0.42, paused: false, key: true, t0, t1: throwT + 0.35 };
+  try { clearOverlay(); } catch (e) {}
+  setView('qb');
+}
+function toggleKeyReplay() {
+  if (!state.replay) startKeyReplay();
+  else state.replay.paused = !state.replay.paused;
+  const b = $('kr-play'); if (b) b.textContent = state.replay && state.replay.paused ? 'Play' : 'Pause';
+}
+function seekKeyReplay(pct) {
+  if (!state.replay || !state.rec.length) return;
+  const t0 = state.replay.t0 || 0, t1 = state.replay.t1 || (state.rec.length * STEP);
+  state.replay.t = t0 + (t1 - t0) * Math.max(0, Math.min(1, (pct || 0) / 100));
+  state.replay.paused = true;
+  const b = $('kr-play'); if (b) b.textContent = 'Play';
 }
 $('replay-btn').onclick = () => { if (state.sim && state.sim.phase === 'done') { state.replay = null; startReplay(); } };
 
@@ -1209,7 +1251,10 @@ function updateCamera(dt, qb) {
     if (state.sim && state.sim.ball && state.sim.phase === 'flight') { tLook.x += (W(state.sim.ball.x) - tLook.x) * 0.18; tLook.z += (Z(state.sim.ball.y) - tLook.z) * 0.18; }
     }
   }
-  if (interceptor && intT != null && intT > 0.4 && !state.replay && state.view === 'qb') { // hold the shot on the celebration
+  if (state.keyReplay && state.keyDefId) {
+    const kd = actors.find((x) => x.src && x.src.id === state.keyDefId);
+    if (kd) { tLook.set(kd.g.position.x, 1.15, kd.g.position.z); tPos.set(kd.g.position.x + 2.8, 3.6, kd.g.position.z + 5.8); }
+  } else if (interceptor && intT != null && intT > 0.4 && !state.replay && state.view === 'qb') { // hold the shot on the celebration
     if (!state.camHold) state.camHold = { p: camPos.clone() };
     tPos.copy(state.camHold.p); tLook.set(interceptor.g.position.x, 1.4, interceptor.g.position.z);
   } else state.camHold = null;
@@ -1800,9 +1845,15 @@ function frameBody(now) {
     // pick positions: replay frames, or interpolated live state
     let pos = null, ballF = sim.ball ? sim.ball.f : 0, hasBall = !!sim.ball;
     if (state.replay) {
-      const R = state.replay; R.t += dt; R.i = Math.min(state.rec.length - 1, Math.floor(R.t / STEP));
+      const R = state.replay;
+      if (!R.paused) R.t += dt * (R.speed != null ? R.speed : 1);
+      if (R.key) {
+        if (R.t > (R.t1 || R.t)) R.t = R.t0 || 0;
+        const scrub = $('kr-scrub');
+        if (scrub && R.t1 > R.t0) scrub.value = String(Math.round(100 * (R.t - R.t0) / (R.t1 - R.t0)));
+      } else if (R.t > state.rec.length * STEP + 2.2) R.t = 0;
+      R.i = Math.min(state.rec.length - 1, Math.max(0, Math.floor(R.t / STEP)));
       const fr = state.rec[R.i]; pos = fr.pos; hasBall = !!fr.ball; ballF = fr.ball ? fr.ball.f : 0; state.replayHanded = fr.h;
-      if (R.t > state.rec.length * STEP + 2.2) R.t = 0;
     }
     const res = sim.result;
     interceptor = res && res.type === 'interception' ? actors.find((a) => a.src.id === res.defender && a.kind !== 'wr') : null;
@@ -1843,6 +1894,25 @@ function frameBody(now) {
     } catch (e) { frameErr('ball', e); }
     try { updateCamera(dt, qbPos); } catch (e) { frameErr('camera', e); }
     try { tickRouteFlash(); updatePocketCue(); syncReceiverIconClass(); updateBadges(); updateTaunt(); } catch (e) { frameErr('badges', e); }
+    if (state.keyReplay && state.keyDefId) {
+      const a = actors.find((x) => x.src && x.src.id === state.keyDefId);
+      if (a) {
+        keyRing.visible = true;
+        keyBeam.visible = true;
+        keyRing.position.set(a.g.position.x, 0.08, a.g.position.z);
+        keyBeam.position.set(a.g.position.x, 1.7, a.g.position.z);
+        const p = 1 + 0.22 * Math.sin(performance.now() / 170);
+        keyRing.scale.set(p, p, 1);
+        keyBeam.material.opacity = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(performance.now() / 170));
+        const spot = $('key-spot');
+        if (spot) {
+          v3.set(a.g.position.x, 2.6, a.g.position.z); v3.project(camera);
+          spot.hidden = v3.z > 1;
+          spot.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px';
+          spot.style.top = ((-v3.y + 1) / 2 * window.innerHeight) + 'px';
+        }
+      } else { keyRing.visible = false; keyBeam.visible = false; const spot = $('key-spot'); if (spot) spot.hidden = true; }
+    } else { keyRing.visible = false; keyBeam.visible = false; const spot = $('key-spot'); if (spot) spot.hidden = true; }
   }
 }
 // v10: the rAF loop can never die: each section is isolated, errors are logged once per kind and the game keeps going,
@@ -1868,5 +1938,5 @@ function frame(now) {
 updateStats();
 nextPlay();
 requestAnimationFrame(frame);
-window.__qb3d = { routeLines, routeGroup, drawRouteOverlay, setScaleDebug, scaleDbg, heightYd, boxMap, renderer, scene, state, E, D, M, nextPlay, doSnap, throwTo, setView, camera, actors, setProtection, setAudible, setMode, startPlay: (p) => nextPlay(p), updateStats, DIFF, goNext, flashRoutes, setPoolFilter: (f) => { state.poolFilter = f; state.order = []; }, setDiff: (d) => { state.diff = d; $('difficulty').value = d; localStorage.setItem('pocketiq3d.diff', d); }, Pad, Open };
+window.__qb3d = { routeLines, routeGroup, drawRouteOverlay, setScaleDebug, scaleDbg, heightYd, boxMap, renderer, scene, state, E, D, M, nextPlay, doSnap, throwTo, setView, camera, actors, setProtection, setAudible, setMode, startPlay: (p) => nextPlay(p), updateStats, DIFF, goNext, flashRoutes, setPoolFilter: (f) => { state.poolFilter = f; state.order = []; }, setDiff: (d) => { state.diff = d; $('difficulty').value = d; localStorage.setItem('pocketiq3d.diff', d); }, Pad, Open, startKeyReplay, toggleKeyReplay, seekKeyReplay };
 window.dispatchEvent(new Event('pocketiq:ready'));
