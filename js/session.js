@@ -87,6 +87,14 @@
     return { mode, situation: sit && sit.id, plays, len: SERIES_LEN, graded: true, practice: false };
   }
 
+  function lockCard(play, opts) {
+    opts = opts || {};
+    const rng = opts.rng || Math.random;
+    const covs = (opts.coverages && opts.coverages.length) ? opts.coverages : covKeys();
+    const coverage = covs[Math.floor(rng() * covs.length)] || (play && play.coverage);
+    return applyLook(play, coverage, (play && play.pressure) || 'NONE');
+  }
+
   function practiceCard(opts) {
     opts = opts || {};
     const pool = passPlays();
@@ -105,7 +113,7 @@
     return `PLAY ${n}/${SERIES_LEN}`;
   }
 
-  const api = { SERIES_LEN, MODES, SITUATIONS, buildSeries, practiceCard, hudLabel, passPlays, situationOf };
+  const api = { SERIES_LEN, MODES, SITUATIONS, buildSeries, practiceCard, lockCard, hudLabel, passPlays, situationOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QBSession = api;
 })(typeof window !== 'undefined' ? window : globalThis);

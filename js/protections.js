@@ -210,26 +210,30 @@
       const g = { x: gapX(d.gap), y: 0.2 };
       const t0 = (d.job.delay || 0) + 0.15, t1 = t0 + dist({ x: d.sx, y: d.sy }, g) / speedOf(d);
       if (t < t0) return { x: d.sx, y: d.sy };
-      if (t < t1) { const f = (t - t0) / (t1 - t0); return { x: lerp(d.sx, g.x, f), y: lerp(d.sy, g.y, f) }; }
+      if (t < t1) { const f = (t - t0) / (t1 - t0); const arc = /speed/.test(row.move || '') ? Math.sin(f * Math.PI) * 0.7 * (d.sx < BX ? -1 : 1) : 0; return { x: lerp(d.sx, g.x, f) + arc, y: lerp(d.sy, g.y, f) }; }
       const f = (t - t1) / Math.max(0.05, row.arrive - t1), q = sim.qbAt(row.arrive);
       return { x: lerp(g.x, q.x, f), y: lerp(g.y, q.y + 0.6, f) };
     }
     const e = engagePoint(sim, d, Math.min(t, row.win));
     if (t <= row.win) return e;
     const f = (t - row.win) / Math.max(0.05, row.arrive - row.win), q = sim.qbAt(row.arrive);
-    const bulge = row.move === 'speed rush' ? Math.sin(f * Math.PI) * 1.3 * (d.sx < BX ? -1 : 1) : 0;
+    const bulge = row.move === 'speed rush' ? Math.sin(f * Math.PI) * 1.55 * (d.sx < BX ? -1 : 1) : (/rip/.test(row.move || '') ? Math.sin(f * Math.PI) * 0.55 * (d.sx < BX ? -1 : 1) : 0);
     return { x: lerp(e.x, q.x, f) + bulge, y: lerp(e.y, q.y + 0.6, f) };
   }
   function blockerHome(sim, id) { const o = sim.ol.find((x) => x.id === id); if (o) return { x: o.sx, y: o.sy }; const p = sim.offense.find((x) => x.id === id); return p ? { x: p.sx0 != null ? p.sx0 : p.x, y: p.sy0 != null ? p.sy0 : p.y } : { x: BX, y: -2 }; }
   function engagePoint(sim, d, t) {
     const row = d.rush, b = blockerHome(sim, row.blocker);
     const te = row.blockerKind === 'OL' ? 0.32 : 0.55;
-    const ex0 = lerp(b.x, d.sx, 0.45), ey0 = row.blockerKind === 'OL' ? -0.1 : Math.min(-1, b.y + 1.2);
-    if (t < te) { const f = t / te; return { x: lerp(d.sx, ex0, f), y: lerp(d.sy, ey0 + 0.6, f) }; }
-    const push = /bull/.test(row.move || '') ? -3.6 : row.double ? -1.2 : -2.4;
+    const tackle = row.blocker === 'OL0' || row.blocker === 'OL4';
+    const ex0 = lerp(b.x, d.sx, tackle ? 0.62 : 0.42), ey0 = row.blockerKind === 'OL' ? (tackle ? -0.35 : -0.55) : Math.min(-1, b.y + 1.2);
+    const speedArc = /speed/.test(row.move || '') ? (d.sx < BX ? -1 : 1) : 0;
+    if (t < te) { const f = t / te; return { x: lerp(d.sx, ex0, f) + speedArc * Math.sin(f * Math.PI) * 0.85, y: lerp(d.sy, ey0 + 0.55, f) }; }
+    const push = /bull/.test(row.move || '') ? -4.1 : row.double ? -1.15 : -2.55;
     const f = clamp((t - te) / Math.max(0.3, row.win - te), 0, 1);
     const qx = sim.qbAt(t).x;
-    return { x: lerp(ex0, lerp(ex0, qx, 0.35), f), y: lerp(ey0 + 0.6, Math.max(push, sim.qbAt(t).y + 2), f) };
+    const swim = /swim/.test(row.move || '') ? Math.sin(f * Math.PI) * 0.45 * (d.sx < b.x ? -1 : 1) : 0;
+    const loop = d.job && d.job.stunt === 'loop' ? Math.sin(f * Math.PI) * 1.1 * (d.sx < BX ? 1 : -1) : 0;
+    return { x: lerp(ex0, lerp(ex0, qx, 0.35), f) + swim + loop, y: lerp(ey0 + 0.55, Math.max(push, sim.qbAt(t).y + 1.85), f) };
   }
   /** Offensive blocker (OL / kept-in back) position at time t. */
   function blockerPos(sim, o, t) {
@@ -238,13 +242,17 @@
     if (d && d.rush) {
       const row = d.rush; const tt = Math.min(t, row.win);
       const e = engagePoint(sim, d, tt);
-      const p = { x: e.x + (home.x - e.x) * 0.1, y: e.y - 0.8 };
-      if (t > row.win) p.y -= Math.min(0.8, (t - row.win) * 2);
+      const tackle = o.id === 'OL0' || o.id === 'OL4';
+      const p = { x: e.x + (home.x - e.x) * (tackle ? 0.18 : 0.08), y: e.y - (tackle ? 0.7 : 0.95) };
+      if (t > row.win) p.y -= Math.min(0.9, (t - row.win) * 2.1);
       return p;
     }
-    // uncovered: pass set and help inside
-    const f = clamp(t / 1.2, 0, 1);
-    return { x: home.x + (BX - home.x) * 0.15 * f, y: home.y - 2.6 * f };
+    // uncovered: tackles kick-slide, interior sets a horseshoe pocket
+    const f = clamp(t / 1.15, 0, 1);
+    const tackle = o.id === 'OL0' || o.id === 'OL4';
+    const side = home.x < BX ? -1 : 1;
+    if (tackle) return { x: home.x + side * 0.55 * f, y: home.y - 2.15 * f };
+    return { x: home.x + (BX - home.x) * 0.22 * f, y: home.y - 2.85 * f };
   }
 
   /** Static evaluation used by grading and the matrix test: how good is protection P vs this look? */

@@ -8,11 +8,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05080d;color:#e8eef5;
 .badge .id{font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}
 .badge.best .n{background:#3ee08f}
 .badge.thrown .n{background:#4fb3ff}
-header#hud-top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(#000c,#0000)}
+header#hud-top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(#0008,#0000)}
 .brand{font-weight:800;letter-spacing:2px;font-size:15px}.brand b{color:#3ee08f}
-.call{flex:1;display:flex;gap:10px;align-items:baseline;justify-content:center;min-width:0}
+.call{flex:1;display:flex;gap:8px;align-items:baseline;justify-content:center;min-width:0}
+.call.whisper{opacity:.72;font-size:12px}
 #concept{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#dd{background:#ffffff1a;padding:2px 8px;border-radius:6px;font-weight:700;white-space:nowrap}
+#dd{background:#ffffff14;padding:2px 8px;border-radius:6px;font-weight:700;white-space:nowrap}
+.hud-legacy{display:none!important}
+#phase,#shell-chip,#free-chip,#pocket-clock,#clock,#prot-chip{display:none!important}
 .right{display:flex;gap:8px;align-items:center}
 .stat{font-size:12px;opacity:.9;white-space:nowrap}.stat b{font-size:14px}
 select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #ffffff30;background:#0b1520cc;padding:6px 10px;cursor:pointer;touch-action:manipulation}
@@ -117,7 +120,7 @@ button.tiny{padding:2px 6px;font-size:11px}
 
 /* ---- v4: modes, pressure variants, protection, audibles, menu, designer, taunt ---- */
 #mode-tag{font-size:10px;letter-spacing:1px;color:#ffd23f;font-weight:700;margin-left:4px}
-#menu-btn{padding:4px 10px;font-size:16px}
+#menu-btn{padding:6px 12px;font-size:18px;background:#0b1520ee;border-color:#ffffff55;min-width:42px;min-height:42px}
 #presnap.dock{flex-wrap:wrap;justify-content:center;row-gap:4px;max-width:calc(100vw - 120px)}
 @media (min-width:1181px) and (min-height:501px){ #presnap.dock{max-width:min(1180px,calc(100vw - 120px));flex-wrap:wrap} }
 #pvar-grp[hidden],#prot-grp[hidden],#aud-grp[hidden]{display:none}
@@ -135,7 +138,18 @@ button.tiny{padding:2px 6px;font-size:11px}
 @keyframes pop{from{transform:translate(-50%,-100%) scale(.3)}to{transform:translate(-50%,-100%) scale(1)}}
 #res-list li.info{opacity:.9;color:#bfe3ff}#res-list li.info::before{content:"↻ ";color:#4fb3ff}
 #bars .bar.risk .fill:not(.bad){background:#4fb3ff}
-#menu{left:50%;top:60px;transform:translateX(-50%);width:min(460px,92vw);max-height:calc(100% - 90px);overflow:auto}
+#menu{position:fixed;inset:0;z-index:50;background:#05080df6;overflow:auto;padding:18px 16px 40px}
+#menu[hidden]{display:none}
+.menu-wrap{max-width:760px;margin:0 auto}
+.menu-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;letter-spacing:.12em;margin-bottom:14px}
+.menu-sec{background:#0b1520cc;border:1px solid #ffffff18;border-radius:16px;padding:14px;margin:0 0 12px}
+.menu-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.menu-card{flex:1 1 220px;text-align:left;padding:12px;border-radius:12px}
+.menu-card.primary-mode{flex:1 1 100%;padding:16px 14px;min-height:84px}
+.menu-card b{display:block;font-size:16px}.menu-card span{display:block;font-size:12px;opacity:.75;margin-top:4px}
+@media (min-width:720px){.menu-card.primary-mode{flex:1 1 calc(33.33% - 8px)}}
+.menu-card.on,.menu-chip.on{background:#3ee08f;color:#06200f;border-color:#3ee08f;font-weight:800}
+.menu-chip{border-radius:999px;padding:7px 12px}
 #menu-modes{display:grid;gap:6px}
 .mode-card{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;text-align:left;padding:10px}
 .mode-card b{font-size:15px}.mode-card span{font-size:12px;opacity:.8}.mode-card small{opacity:.6}
@@ -215,6 +229,8 @@ button.tiny{padding:2px 6px;font-size:11px}
   #hud-top .brand,#hud-top .stat{display:none}
   #hud-top .right{flex-wrap:wrap;gap:4px;justify-content:flex-end}
   #hud-top select{max-width:92px}
+  #lock-play,#rapid-btn,.seg-btn{padding:3px 7px;font-size:10px}
+  #series-seg{order:-1}
   #help{display:none}
   #phase{top:86px;max-width:94vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
@@ -248,6 +264,10 @@ button.tiny{padding:2px 6px;font-size:11px}
 .tgt{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #ffffff2e;box-shadow:inset 0 0 0 1px #0003;pointer-events:none;transition:border-color .08s,background .08s}
 .tgt.hov{border:3px solid #ffd23f;background:#ffd23f1f;box-shadow:0 0 18px #ffd23f88}
 .badge{pointer-events:auto;cursor:pointer}
+body:not(.show-rcv-icons) .badge{opacity:0}
+body:not(.show-rcv-icons) .tgt{opacity:0}
+body.inspect-rcv .badge{opacity:.55}
+body.show-rcv-icons .badge,body.show-rcv-icons .tgt{opacity:1}
 #phase,#clock,#call-chip,#prot-chip,#banner,#taunt,#help{pointer-events:none}
 #hud-top{pointer-events:none}#hud-top button,#hud-top select,#hud-top a,#hud-top input{pointer-events:auto}
 
@@ -290,8 +310,22 @@ header#hud-top{background:linear-gradient(#02060dcc,#0000);backdrop-filter:none}
 .badge .n{min-width:26px;height:26px;border-radius:13px;font-size:12px;box-shadow:0 0 0 2px #0008,0 4px 10px #0008}
 #presnap.just-read .bubble.snap{min-width:92px;height:58px;font-size:13px}
 /* v16 series HUD, What-If, Training Hub — compact, never covering the play field */
-#scorebug{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:8;font-weight:900;letter-spacing:.14em;font-size:12px;background:#071018e6;border:1px solid #3ee08f55;color:#e8eef5;padding:4px 12px;border-radius:999px;pointer-events:none}
-#scorebug[hidden],#pocket-clock[hidden],#shell-chip[hidden],#free-chip[hidden],#readkey-chip[hidden],#hub-drawer[hidden],#series-summary[hidden],#whatif[hidden],#motion-btn[hidden]{display:none}
+#scorebug{position:static;transform:none;font-weight:800;letter-spacing:.08em;font-size:11px;background:transparent;border:0;color:#e8eef5;padding:0;opacity:.8;pointer-events:none}
+.pill{padding:4px 9px;font-size:11px;font-weight:800;letter-spacing:.04em;border-radius:999px;background:#ffffff12;white-space:nowrap}
+.pill.on,.pill[aria-pressed="true"]{background:#3ee08f;color:#06200f;border-color:#3ee08f}
+.seg{display:flex;border:1px solid #ffffff30;border-radius:999px;overflow:hidden;background:#0b1520cc}
+.seg-btn{border:0;border-radius:0;padding:4px 8px;font-size:11px;font-weight:800;background:transparent}
+.seg-btn.on{background:#3ee08f;color:#06200f}
+#lock-play{margin:0 2px}
+#pocket-vignette{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at 50% 78%,transparent 38%,rgba(255,176,32,.0) 62%,rgba(255,140,20,.55) 100%);transition:opacity .12s linear}
+#pocket-vignette.hot{background:radial-gradient(ellipse at 50% 78%,transparent 32%,rgba(255,70,40,.08) 58%,rgba(220,30,40,.72) 100%)}
+#pocket-vignette[hidden]{display:none}
+#rapid-banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;background:#071018f0;border:1px solid #3ee08f66;border-radius:14px;padding:8px 12px;box-shadow:0 8px 24px #0008;pointer-events:auto}
+#rapid-banner[hidden]{display:none}
+#rapid-banner b{font-size:15px;letter-spacing:.04em}
+#rapid-banner span{font-size:12px;opacity:.85}
+#result.rapid-hide{display:none!important}
+#scorebug[hidden],#pocket-clock[hidden],#shell-chip[hidden],#free-chip[hidden],#readkey-chip[hidden],#hub-drawer[hidden],#series-summary[hidden],#whatif[hidden]{display:none}
 #pocket-clock,#shell-chip,#free-chip,#readkey-chip{position:fixed;left:12px;z-index:8;font-size:11px;background:#071018cc;border:1px solid #ffffff22;padding:3px 8px;border-radius:10px;pointer-events:none}
 #shell-chip{top:78px}#free-chip{top:100px}#readkey-chip{top:122px;border-color:#ffd23f66;color:#ffd23f}
 #pocket-clock{top:78px;left:auto;right:12px}#pocket-clock.win{border-color:#3ee08f}#pocket-clock.late{border-color:#ff5a5a;color:#ffb4b4}
@@ -319,6 +353,8 @@ header#hud-top{background:linear-gradient(#02060dcc,#0000);backdrop-filter:none}
   #motion-btn{width:52px;height:52px;left:8px;bottom:8px}
   #hub-drawer{width:min(320px,48vw);max-height:calc(100% - 70px)}
   #scorebug{top:40px}
+  #lock-play,#rapid-btn,.seg-btn{padding:2px 6px;font-size:10px}
+  #rapid-banner{top:14%}
 }
 
 /* PWA: keep edge controls clear of the notch / home indicator in installed (standalone) landscape.

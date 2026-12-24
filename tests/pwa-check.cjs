@@ -50,6 +50,7 @@ ok('sw precache entries all exist & relative', assets.every((a) => rel(a) && (a 
 const allJs = fs.readdirSync(path.join(R, 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f);
 ok('sw precache includes every js/*.js', allJs.every((f) => assets.includes(f)), allJs.filter((f) => !assets.includes(f)).join(','));
 ok('sw: cache prefix scoped cleanup', /k\.startsWith\(PREFIX\) && k !== CACHE/.test(sw));
+ok('sw VERSION v17-pro1', /const VERSION = 'v17-pro1'/.test(sw));
 ok('sw: no root-absolute paths', !/['"]\/(js|vendor|icons|index)/.test(sw));
 const pw = fs.readFileSync(path.join(R, 'pwa.js'), 'utf8');
 ok('pwa.js: secure-context guard + relative registration + no HTTP cache for sw.js', /isSecureContext/.test(pw) && /register\('sw.js', \{ scope: '.\/', updateViaCache: 'none' \}\)/.test(pw));

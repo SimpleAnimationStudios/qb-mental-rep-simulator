@@ -66,7 +66,7 @@ async function runViewport(browser, vp) {
   ok(`${vp.tag}: What-If alternate receivers`, whatif.n >= 1, JSON.stringify(whatif));
   await shot(p, `v16-${vp.tag}-whatif.png`);
 
-  await p.click('#hub-btn');
+  await p.evaluate(() => { if (window.QB16) window.QB16.openHub('lab'); });
   await p.waitForTimeout(200);
   const hub = await p.evaluate(() => ({ open: !document.getElementById('hub-drawer').hidden, body: document.getElementById('hub-body').textContent.slice(0, 80) }));
   ok(`${vp.tag}: Training Hub opens`, hub.open && hub.body.length > 10, JSON.stringify(hub));

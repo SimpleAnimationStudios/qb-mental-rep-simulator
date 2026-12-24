@@ -14,31 +14,31 @@
   }
   function save(p) { localStorage.setItem(KEY, JSON.stringify(p)); }
   let P = load();
-  const S = { series: null, idx: 0, plays: [], streak: 0, practice: false };
+  const S = { series: null, idx: 0, plays: [], streak: 0, practice: false, lockOn: false, lockBase: null, rapidTimer: 0, rapidHold: false };
+  const RAPID_KEY = 'pocketiq3d.rapidFire', LOCK_KEY = 'pocketiq3d.lockPlay', LOCK_ID = 'pocketiq3d.lockPlayId';
+  const rapidOn = () => localStorage.getItem(RAPID_KEY) === 'on';
+  function setRapid(on) {
+    localStorage.setItem(RAPID_KEY, on ? 'on' : 'off');
+    syncChrome();
+  }
+  try { if (localStorage.getItem(RAPID_KEY) == null) localStorage.setItem(RAPID_KEY, 'off'); } catch (e) {}
+  try { if (localStorage.getItem(LOCK_KEY) == null) localStorage.setItem(LOCK_KEY, 'off'); } catch (e) {}
 
   function Q() { return window.__qb3d; }
 
   function showScorebug() {
     const el = $('scorebug'); if (!el) return;
-    if (S.practice) { el.hidden = false; el.textContent = 'PRACTICE'; return; }
+    if (S.practice) { el.hidden = false; el.textContent = S.lockOn ? 'PRACTICE LOCK' : 'PRACTICE'; return; }
     if (S.series) { el.hidden = false; el.textContent = Session.hudLabel(S.series, S.idx); return; }
     el.hidden = true;
   }
 
   function updateShellChip() {
-    const q = Q(), sim = q && q.state.sim, chip = $('shell-chip');
-    if (!chip || !sim) return;
-    const pre = sim.shellPre === '2high' ? '2-high' : '1-high';
-    if (sim.phase === 'presnap') { chip.hidden = false; chip.textContent = 'Shell · ' + pre; }
-    else if (sim.phase === 'live' && sim.t < 1.1) { chip.hidden = false; chip.textContent = 'Confirm shell · ' + (sim.shellPost === '2high' ? '2-high' : '1-high'); }
-    else chip.hidden = true;
+    const chip = $('shell-chip'); if (chip) chip.hidden = true;
   }
 
   function updateFreeChip() {
-    const q = Q(), sim = q && q.state.sim, chip = $('free-chip');
-    if (!chip || !sim || sim.phase !== 'presnap') { if (chip) chip.hidden = true; return; }
-    if (sim.play && sim.play.freeAccess) { chip.hidden = false; chip.textContent = 'Free-access alert · check the glance / now throw'; }
-    else chip.hidden = true;
+    const chip = $('free-chip'); if (chip) chip.hidden = true;
   }
 
   function updateReadKey() {
@@ -51,18 +51,11 @@
   }
 
   function updateMotionBtn() {
-    const b = $('motion-btn'), q = Q(), sim = q && q.state.sim;
-    if (!b) return;
-    const can = sim && sim.phase === 'presnap' && sim.play && sim.play.type !== 'run';
-    b.hidden = !can;
-    b.classList.toggle('on', !!(sim && sim.motion && !sim.motion.done));
+    const b = $('motion-btn'); if (b) b.hidden = true;
   }
 
   function sendMotion() {
-    const q = Q(), sim = q && q.state.sim;
-    if (!sim || sim.phase !== 'presnap') return;
-    if (q.E.sendMotion) q.E.sendMotion(sim);
-    updateMotionBtn();
+    // v17: on-screen MOTION is removed; random/broken pre-snap motion stays off.
   }
 
   function updatePocket() {
@@ -76,22 +69,105 @@
     el.className = late ? 'late' : (t > win - 0.25 ? 'win' : '');
   }
 
+  function dismissWhatIf() {
+    const panel = $('whatif'); if (panel) panel.hidden = true;
+    const list = $('whatif-list'); if (list && !($('result') && !$('result').hidden)) list.innerHTML = '';
+  }
+
+  function cancelRapid() {
+    if (S.rapidTimer) { clearTimeout(S.rapidTimer); S.rapidTimer = 0; }
+    S.rapidHold = false;
+    const ban = $('rapid-banner'); if (ban) ban.hidden = true;
+    const res = $('result'); if (res) res.classList.remove('rapid-hide');
+  }
+
+  function pauseRapid(showCard) {
+    cancelRapid();
+    if (showCard && $('result')) { $('result').hidden = false; $('result').classList.remove('rapid-hide'); }
+  }
+
+  function playById(id) {
+    if (!id) return null;
+    const pool = (window.QBData && window.QBData.PLAYS) || [];
+    return pool.find((p) => p.id === id) || null;
+  }
+
+  function captureLockBase() {
+    const q = Q(); if (!q) return null;
+    const orig = q.state.orig || (q.state.sim && q.state.sim.play);
+    if (!orig) return null;
+    return playById(orig.id) || orig;
+  }
+
+  function enterPracticeLock() {
+    S.practice = true; P.practice = true; save(P);
+    S.series = { practice: true, graded: false, mode: 'practice', lock: true };
+    showScorebug(); syncChrome();
+  }
+
+  function setLock(on) {
+    S.lockOn = !!on;
+    localStorage.setItem(LOCK_KEY, S.lockOn ? 'on' : 'off');
+    if (S.lockOn) {
+      S.lockBase = captureLockBase();
+      if (S.lockBase) localStorage.setItem(LOCK_ID, S.lockBase.id || '');
+      if (S.series && !S.practice) enterPracticeLock();
+    } else {
+      S.lockBase = null; localStorage.removeItem(LOCK_ID);
+    }
+    syncChrome();
+  }
+
+  function lockedCard() {
+    if (!S.lockOn) return null;
+    const base = S.lockBase || captureLockBase();
+    if (!base) return null;
+    S.lockBase = base;
+    return Session.lockCard(base);
+  }
+
+  function syncChrome() {
+    const lock = $('lock-play');
+    if (lock) { lock.classList.toggle('on', !!S.lockOn); lock.setAttribute('aria-pressed', S.lockOn ? 'true' : 'false'); lock.textContent = S.lockOn ? 'Locked' : 'Lock Play'; }
+    const rapid = $('rapid-btn');
+    if (rapid) { rapid.classList.toggle('on', rapidOn()); rapid.setAttribute('aria-pressed', rapidOn() ? 'true' : 'false'); }
+    const mode = S.gameMode || (S.series && !S.practice ? 'graded' : (rapidOn() ? 'rapid' : (S.practice ? 'mental' : '')));
+    document.querySelectorAll('#menu-series [data-game-mode]').forEach((b) => b.classList.toggle('on', b.dataset.gameMode === mode));
+    document.querySelectorAll('#menu-tiers [data-diff]').forEach((b) => b.classList.toggle('on', b.dataset.diff === ((Q() && Q().state.diff) || 'starter')));
+    ['opt-rapid', 'opt-rapid-menu'].forEach((id) => { const el = $(id); if (el) el.checked = rapidOn(); });
+    const lockMenu = $('opt-lock-menu'); if (lockMenu) lockMenu.checked = !!S.lockOn;
+    showScorebug();
+  }
+
+  function setGameMode(mode) {
+    S.gameMode = mode;
+    if (mode === 'rapid') { setRapid(true); startSeries({ practice: true, mode: P.seriesMode }); }
+    else if (mode === 'graded') { setRapid(false); startSeries({ practice: false, mode: P.seriesMode }); }
+    else { setRapid(false); startSeries({ practice: true, mode: P.seriesMode }); }
+    const menu = $('menu'); if (menu) menu.hidden = true;
+  }
+
   function startSeries(opts) {
     opts = opts || {};
+    dismissWhatIf(); cancelRapid();
     P.practice = !!opts.practice; P.seriesMode = opts.mode || P.seriesMode; save(P);
     S.practice = !!opts.practice; S.plays = []; S.streak = 0; S.idx = 0;
+    S.gameMode = S.practice ? (rapidOn() ? 'rapid' : 'mental') : 'graded';
     if (S.practice) {
       S.series = { practice: true, graded: false, mode: 'practice' };
     } else {
       const custom = (window.QBCustom && window.QBCustom.load && window.QBCustom.load()) || [];
       S.series = Session.buildSeries({ mode: P.seriesMode, situation: P.seriesMode === 'situational' ? P.situation : null, customPlays: custom.map((c) => window.QBCustom.toPlay(c)) });
     }
-    showScorebug();
+    showScorebug(); syncChrome();
     nextCard();
   }
 
   function nextCard() {
     const q = Q(); if (!q) return;
+    dismissWhatIf();
+    const locked = lockedCard();
+    if (locked) { q.startPlay(locked); showScorebug(); return; }
     if (S.practice) {
       const card = Session.practiceCard({ concept: window.PocketHub && window.PocketHub.S && window.PocketHub.S.active && window.PocketHub.S.active.practice && window.PocketHub.S.active.practice.concept });
       q.startPlay(card); showScorebug(); return;
@@ -104,8 +180,26 @@
     showScorebug();
   }
 
+  function beforeNext() {
+    dismissWhatIf();
+    cancelRapid();
+    if (S.lockOn) { nextCard(); return true; }
+    if (S.practice) { nextCard(); return true; }
+    if (S.series && !S.practice) {
+      if (S.idx >= Session.SERIES_LEN) { showSeriesSummary(); return true; }
+      nextCard(); return true;
+    }
+    return false;
+  }
+
+  function nextForced() {
+    return lockedCard() || undefined;
+  }
+
   function showSeriesSummary() {
     const box = $('series-summary'); if (!box) return;
+    dismissWhatIf(); cancelRapid();
+    if ($('result')) $('result').hidden = true;
     const scored = Score.sessionScore(S.plays);
     const upd = Score.updateRating(P.rating, { plays: S.plays, tier: (Q() && Q().state.diff) || 'college' }, { graded: !S.practice, practice: S.practice });
     if (!upd.skipped) { P.rating = upd.rating; save(P); }
@@ -146,6 +240,28 @@
     showScorebug();
     const nb = $('next-btn');
     if (nb && S.series && !S.practice) nb.firstChild.textContent = S.idx >= Session.SERIES_LEN ? 'Series summary ' : 'Next play ';
+    maybeRapid(graded);
+  }
+
+  function maybeRapid(graded) {
+    if (!rapidOn() || !graded) return;
+    const good = graded.key === 'td' || graded.key === 'completion' || graded.key === 'checkdown';
+    if (!good) return;
+    const ban = $('rapid-banner'), res = $('result');
+    if (res) { res.classList.add('rapid-hide'); }
+    if (ban) {
+      ban.hidden = false;
+      $('rapid-out').textContent = (graded.outcome || 'Read') + ' · ' + (graded.points || 0) + ' pts';
+      $('rapid-meta').textContent = (graded.time != null ? graded.time.toFixed(2) + 's release' : '');
+    }
+    S.rapidHold = false;
+    if (S.rapidTimer) clearTimeout(S.rapidTimer);
+    S.rapidTimer = setTimeout(() => {
+      S.rapidTimer = 0;
+      if (S.rapidHold) return;
+      cancelRapid();
+      const q = Q(); if (q && q.goNext) q.goNext();
+    }, 1500);
   }
 
   function renderWhatIf(sim) {
@@ -160,11 +276,12 @@
     const panel = $('whatif'); if (!panel) return;
     const a = WhatIf.project(sim, id, { los: Q() && Q().state.dd && Q().state.dd.los });
     panel.hidden = false;
+    document.body.classList.add('inspect-rcv');
     panel.innerHTML = `<div class="ph"><span>WHAT-IF · ${id}</span><button class="ghost small" id="whatif-x">✕</button></div>
       <p>If you had thrown to <b>${id}</b> at release:</p>
       <p>Projected <b>${a.outcome}</b> · separation ${(+a.sep).toFixed(1)} yd · lane ${(+a.lane).toFixed(1)} yd · closing ${(+a.closing).toFixed(1)} yd/s</p>
       <p class="piq-small">${a.why || ''}</p>`;
-    $('whatif-x').onclick = () => { panel.hidden = true; };
+    $('whatif-x').onclick = () => { panel.hidden = true; document.body.classList.remove('inspect-rcv'); };
     const q = Q(); if (q) { q.state.replay = null; $('replay-btn').click(); }
   }
 
@@ -275,16 +392,21 @@
     if ($('hub-btn')) $('hub-btn').onclick = () => openHub('lab');
     if ($('hub-close')) $('hub-close').onclick = () => { $('hub-drawer').hidden = true; };
     document.querySelectorAll('#hub-tabs [data-hub]').forEach((b) => (b.onclick = () => openHub(b.dataset.hub)));
-    if ($('motion-btn')) $('motion-btn').onclick = sendMotion;
-    if ($('whatif-btn')) $('whatif-btn').onclick = () => { const q = Q(); if (q && q.state.sim) renderWhatIf(q.state.sim); };
+    if ($('whatif-btn')) $('whatif-btn').onclick = () => { pauseRapid(true); const q = Q(); if (q && q.state.sim) renderWhatIf(q.state.sim); };
+    if ($('replay-btn')) $('replay-btn').addEventListener('click', () => pauseRapid(true));
+    if ($('rapid-pause')) $('rapid-pause').onclick = () => pauseRapid(true);
     if ($('opt-readkey')) { $('opt-readkey').checked = !!P.readKey; $('opt-readkey').onchange = (e) => { P.readKey = e.target.checked; save(P); }; }
-    window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) sendMotion(); });
+    ['opt-rapid', 'opt-rapid-menu'].forEach((id) => { const el = $(id); if (el) el.onchange = (e) => setRapid(e.target.checked); });
+    if ($('opt-lock-menu')) $('opt-lock-menu').onchange = (e) => setLock(e.target.checked);
+    document.querySelectorAll('#menu-series [data-game-mode]').forEach((b) => (b.onclick = () => setGameMode(b.dataset.gameMode)));
+    document.querySelectorAll('#menu-tiers [data-diff]').forEach((b) => (b.onclick = () => { const sel = $('difficulty'); if (sel) { sel.value = b.dataset.diff; sel.dispatchEvent(new Event('change')); } syncChrome(); }));
+    if ($('menu-lab')) $('menu-lab').onclick = () => { $('menu').hidden = true; openHub('lab'); };
+    if ($('menu-book')) $('menu-book').onclick = () => { $('menu').hidden = true; openHub('book'); };
+    if ($('menu-export')) $('menu-export').onclick = () => { $('menu').hidden = true; openHub('board'); };
     window.addEventListener('pocketiq:rep', onRep);
-    const next = $('next-btn');
-    if (next) next.addEventListener('click', () => {
-      if (S.series && !S.practice && S.idx >= Session.SERIES_LEN) { showSeriesSummary(); }
-    }, true);
-    window.QB16 = { startSeries, showSeriesSummary, openHub, sendMotion, state: S, prefs: () => P };
+    if (localStorage.getItem(LOCK_KEY) === 'on') { S.lockOn = true; S.lockBase = playById(localStorage.getItem(LOCK_ID)) || captureLockBase(); }
+    syncChrome();
+    window.QB16 = { startSeries, showSeriesSummary, openHub, sendMotion, state: S, prefs: () => P, dismissWhatIf, cancelRapid, beforeNext, nextForced, setLock, setRapid, rapidOn, setGameMode };
     tick();
   }
 

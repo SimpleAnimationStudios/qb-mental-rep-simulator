@@ -331,7 +331,9 @@ function heightYd(pos) { return (HEIGHT_FT[pos] + 0.125) / 3; }
 function makePlayer(team, num, opts = {}) {
   const g0 = makePlayer0(team, num, opts);
   const r = g0.userData.rig, pos = opts.pos || 'WR', h = heightYd(pos);
-  r.body.scale.setScalar(h / r.height); r.pos = pos; r.heightYd = h;
+  const girth = { OL: 1.1, DL: 1.08, LB: 1.04, TE: 1.03, RB: 1.01, QB: 0.98, WR: 0.94, DB: 0.94 }[pos] || 1;
+  const s = h / r.height; r.body.scale.set(s * girth, s, s * girth); r.pos = pos; r.heightYd = h;
+  const sh = g0.userData.shadow; if (sh) sh.scale.setScalar(pos === 'OL' || pos === 'DL' ? 1.28 : pos === 'LB' ? 1.12 : 1);
   return g0;
 }
 function makePlayer0(team, num, opts = {}) {
@@ -344,7 +346,7 @@ function makePlayer0(team, num, opts = {}) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.visible = false; g.add(ring);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.018; g.add(shadow);
-  Object.assign(g.userData, { ring, poolKey: key, phase: Math.random() * 6, heading: 0, cur: RK.zeroPose(), tgt: RK.zeroPose(), vx: 0, vz: 0, acc: 0, pvf: 0, angV: 0, fallT: 0, t: 0, first: true });
+  Object.assign(g.userData, { ring, shadow, poolKey: key, phase: Math.random() * 6, heading: 0, cur: RK.zeroPose(), tgt: RK.zeroPose(), vx: 0, vz: 0, acc: 0, pvf: 0, angV: 0, fallT: 0, t: 0, first: true });
   if (opts.hit) { const h = new THREE.Mesh(geo.hit, new THREE.MeshBasicMaterial({ visible: false })); h.position.y = 1.2; h.userData.hitFor = opts.hit; g.add(h); g.userData.hit = h; }
   scene.add(g);
   return g;
@@ -366,7 +368,8 @@ const _rv = new THREE.Vector3(), _rw = new THREE.Vector3();
 function drawRouteOverlay() {
   // v14: playbook-style art — fixed pixel width at any camera distance, dark outline + faint halo, crisp mitred breaks,
   // arrowheads (T bars for blocks) sized in pixels. Geometry comes from js/routeart.js (authored waypoints).
-  const on = routeGroup.visible && routeLines.length;
+  const fade = state.routeAlpha == null ? 1 : state.routeAlpha;
+  const on = routeGroup.visible && routeLines.length && fade > 0.02;
   if (!on) { if (rcv._on) { rctx.clearRect(0, 0, rcv.width, rcv.height); rcv._on = false; rcv.style.display = 'none'; } return; }
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
   if (rcv.width !== Math.round(w * dpr) || rcv.height !== Math.round(h * dpr)) { rcv.width = Math.round(w * dpr); rcv.height = Math.round(h * dpr); }
@@ -391,7 +394,7 @@ function drawRouteOverlay() {
     segs.forEach((pts) => {
       if (pts.length < 2) return;
       rctx.beginPath(); pts.forEach((q, i) => (i ? rctx.lineTo(q.x, q.y) : rctx.moveTo(q.x, q.y)));
-      rctx.lineCap = 'round'; rctx.strokeStyle = R.col; rctx.globalAlpha = 0.18; rctx.lineWidth = lw + 7; rctx.stroke(); rctx.globalAlpha = 1;
+      rctx.lineCap = 'round'; rctx.strokeStyle = R.col; rctx.globalAlpha = 0.18 * fade; rctx.lineWidth = lw + 7; rctx.stroke(); rctx.globalAlpha = fade;
       rctx.lineCap = 'butt'; rctx.strokeStyle = 'rgba(4,8,16,.82)'; rctx.lineWidth = lw + 3.5; rctx.stroke();
       rctx.strokeStyle = R.col; rctx.lineWidth = lw; rctx.stroke();
     });
@@ -403,10 +406,11 @@ function drawRouteOverlay() {
     } else {
       const bx = last.x - dx * A, by = last.y - dy * A, s = A * 0.55;
       rctx.beginPath(); rctx.moveTo(last.x, last.y); rctx.lineTo(bx - dy * s, by + dx * s); rctx.lineTo(bx + dy * s, by - dx * s); rctx.closePath();
-      rctx.fillStyle = R.col; rctx.strokeStyle = 'rgba(4,8,16,.85)'; rctx.lineWidth = 1.75; rctx.fill(); rctx.stroke();
+      rctx.fillStyle = R.col; rctx.strokeStyle = 'rgba(4,8,16,.85)'; rctx.lineWidth = 1.75; rctx.globalAlpha = fade; rctx.fill(); rctx.stroke();
     }
-    if (R.lbl) { rctx.font = `900 ${Math.round(lw * 2.6)}px system-ui,sans-serif`; rctx.textAlign = 'center'; rctx.textBaseline = 'middle'; const tx = last.x + dx * A * 1.1, ty = last.y + dy * A * 1.1 - 2; rctx.lineJoin = 'round'; rctx.lineWidth = 4; rctx.strokeStyle = '#000'; rctx.strokeText(R.lbl, tx, ty); rctx.fillStyle = '#fff'; rctx.fillText(R.lbl, tx, ty); }
+    if (R.lbl) { rctx.font = `900 ${Math.round(lw * 2.6)}px system-ui,sans-serif`; rctx.textAlign = 'center'; rctx.textBaseline = 'middle'; const tx = last.x + dx * A * 1.1, ty = last.y + dy * A * 1.1 - 2; rctx.lineJoin = 'round'; rctx.lineWidth = 4; rctx.globalAlpha = fade; rctx.strokeStyle = '#000'; rctx.strokeText(R.lbl, tx, ty); rctx.fillStyle = '#fff'; rctx.fillText(R.lbl, tx, ty); }
   });
+  rctx.globalAlpha = 1;
 }
 const READ_COLORS = [0x3ee08f, 0xffd23f, 0x4fb3ff, 0xff7ad9];
 function readColor(sim, p) { if (p.read < 0) return 0xffffff; return p.read === sim.play.progression.length - 1 ? READ_COLORS[3] : READ_COLORS[Math.min(2, p.read)]; }
@@ -434,7 +438,26 @@ function buildRoutes(sim) {
   });
 }
 const routesAllowed = () => !(state.diff === 'pro' && localStorage.getItem('pocketiq3d.routesAtPro') === 'off');
-function setRoutes(on) { routeGroup.visible = !!on && routesAllowed(); const b = document.getElementById('routes-btn'); if (b) b.classList.toggle('on', routeGroup.visible); }
+function setRoutes(on) { routeGroup.visible = !!on && routesAllowed(); if (!routeGroup.visible) state.routeAlpha = 1; const b = document.getElementById('routes-btn'); if (b) b.classList.toggle('on', routeGroup.visible && !(state._routeFlashUntil)); }
+function flashRoutes() {
+  if (!routesAllowed() || !state.sim || state.sim.phase !== 'presnap') return;
+  state._routeFlashPending = true;
+}
+function tickRouteFlash() {
+  if (state._routeFlashPending && state.sim && state.sim.phase === 'presnap') {
+    state._routeFlashPending = false;
+    state.routeAlpha = 1; state._routeFlashUntil = performance.now() + 1500; state._routeFlashHold = performance.now() + 1050;
+    setRoutes(true);
+  }
+  if (!state._routeFlashUntil) return;
+  const held = !!(rb && rb.dataset.pid) || state._rHeld;
+  if (held) { state._routeFlashUntil = 0; state.routeAlpha = 1; return; }
+  const now = performance.now();
+  if (now < (state._routeFlashHold || 0)) { state.routeAlpha = 1; return; }
+  if (now >= state._routeFlashUntil) { state._routeFlashUntil = 0; state.routeAlpha = 1; setRoutes(false); return; }
+  const span = Math.max(1, state._routeFlashUntil - (state._routeFlashHold || now));
+  state.routeAlpha = Math.max(0, 1 - (now - state._routeFlashHold) / span);
+}
 
 // ---------------- v8 scale debug overlay (K; Shift+K = draw the engine's raw, uncompressed box) ----------------
 const scaleDbg = { on: false, group: null, bars: [], hud: null };
@@ -589,6 +612,7 @@ const state = {
   yaw: 0, yawTarget: 0, shake: 0, acc: 0, prev: new Map(),
   rec: [], replay: null, graded: false, dd: null, session: { reps: 0, streak: 0 },
   mode: M.getMode(), orig: null, audible: null, prot: null, seed: 1, custom: null,
+  routeAlpha: 1, _routeFlashUntil: 0, _routeFlashHold: 0, _routeFlashPending: false,
 };
 $('difficulty').value = state.diff;
 $('difficulty').onchange = (e) => { state.diff = e.target.value; localStorage.setItem('pocketiq3d.diff', state.diff); nextPlay(window.PocketHub && window.PocketHub.nextForced ? window.PocketHub.nextForced() : undefined); };
@@ -718,7 +742,7 @@ function rebuildSim() {
   state.sim = sim; clearOverlay(); buildActors(sim); snapshotPrev(); setClock(0, sim.sackTime);
   $('prot-grp').hidden = play.type === 'run'; $('b-prot').hidden = play.type === 'run'; protSel.value = sim.protId || 'BOB'; syncProtButtons();
   $('concept').textContent = `${state.audible ? state.orig.name + ' → ' : ''}${play.name.replace(' (audible)', '')} · ${D.FORMATIONS[play.formation].name}`;
-  const mb = $('motion-btn'); if (mb) mb.hidden = play.type === 'run';
+  const mb = $('motion-btn'); if (mb) mb.hidden = true;
 }
 protSel.addEventListener('change', () => (state.protTouched = true));
 // ---- v5 bubbles: one popover at a time; tap bubble again / outside / Esc closes; snap closes ----
@@ -799,7 +823,7 @@ function nextPlay(forced) {
   state.orig = play; state.audRep = (state.audRep || 0) + 1; state.audMenu = M.audibleTree(play, state.mode, state.audRep, (state.audMenu || []).map((x) => x.id)); state.audible = null; state.custom = forced && forced.custom ? forced : null; state.protTouched = false; state.audAnswered = false;
   state.prot = play.protection || 'BOB'; state.seed = 1 + Math.floor(Math.random() * 1e9); state.front = (forced && forced.front) || play.front || (window.QBDefense ? window.QBDefense.pick(play, state.seed) : null);
   state.answers = {}; setTimeout(syncToggles, 0); state.graded = false; state.autoReplayed = false; state.replay = null; state.intT = null; state.celebrate = null; state.intPending = null; state.postT = null; POSTP.plan = null; resetTrail(); { const c = $('caption'); if (c) c.hidden = true; }
-  $('banner').hidden = true; $('taunt').hidden = true; $('prot-chip').hidden = true; setRoutes(false); state.rec = []; state.acc = 0;
+  $('banner').hidden = true; $('taunt').hidden = true; $('prot-chip').hidden = true; state._routeFlashUntil = 0; state.routeAlpha = 1; setRoutes(false); state.rec = []; state.acc = 0;
   state.gradeWait = null; clearTimeout(state.gradeWD); state.pre = null;
   rebuildSim();
   const sim = state.sim;
@@ -817,6 +841,7 @@ function nextPlay(forced) {
   if (gt === 'read') setPhase(`PRE-SNAP · ${cfg.label.toUpperCase()} · hold ROUTES · SNAP · read it live`);
   else setPhase(`PRE-SNAP QUIZ · ${cfg.label.toUpperCase()} · optional ID · then SNAP`);
   state.view = 'qb'; state.yawTarget = 0; $('view-btn').textContent = 'Coach view';
+  flashRoutes();
   void sim;
 }
 
@@ -835,6 +860,7 @@ function buildActors(sim) {
 function doSnap() {
   const sim = state.sim; if (!sim || sim.phase !== 'presnap') return;
   E.snap(sim);
+  state._routeFlashUntil = 0; state.routeAlpha = 1; setRoutes(false);
   precompute(sim); // v10: async (worker) — never blocks the frame loop
   closePops(); $('presnap').classList.add('live'); $('snap-btn').disabled = true;
   const sc = state.answers.variant && VAR[state.answers.variant] ? VAR[state.answers.variant].name : (state.answers.coverage || '—');
@@ -867,6 +893,23 @@ function setClock(t, max) {
   setStyle(clockFill, 'width', (f * 100).toFixed(1) + '%');
   setStyle(clockFill, 'background', f < 0.6 ? '#3ee08f' : f < 0.85 ? '#ffb020' : '#ff4d4d');
   setText(clockLabel, `Pocket ${Math.max(0, max - t).toFixed(1)}s`);
+}
+function updatePocketCue() {
+  const el = $('pocket-vignette'), sim = state.sim;
+  if (!el) return;
+  if (!sim || sim.phase === 'presnap' || sim.phase === 'done' || (sim.run && !sim.rpoThrow) || sim.throwInfo) {
+    el.hidden = true; el.style.opacity = '0'; el.classList.remove('hot'); return;
+  }
+  let near = 99;
+  (sim.defense || []).forEach((d) => { if (d.job && (d.job.type === 'rush' || d.job.type === 'blitz')) near = Math.min(near, Math.hypot(d.x - sim.qb.x, d.y - sim.qb.y)); });
+  const prox = Math.max(0, Math.min(1, (4.2 - near) / 3.4));
+  const pf = Math.max(sim.t / (sim.sackTime || 3.6), prox);
+  if (pf < 0.42 && prox < 0.18) { el.hidden = true; el.style.opacity = '0'; el.classList.remove('hot'); return; }
+  const heat = Math.min(1, Math.max((pf - 0.42) / 0.58, prox));
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / (pf > 0.85 ? 90 : 160));
+  el.hidden = false;
+  el.classList.toggle('hot', pf > 0.82);
+  el.style.opacity = String((0.18 + heat * 0.72) * pulse);
 }
 
 // ---------------- grading (SIM score 0-100) — pure logic lives in js/grading.js ----------------
@@ -1039,6 +1082,20 @@ function buildBadges(sim) {
   });
 }
 function markBadge(id, cls) { const el = badgeEls[id]; if (el) el.classList.add(cls); }
+function receiverIconsVisible() { return localStorage.getItem('pocketiq3d.showReceiverIcons') === 'on'; }
+function inspectingReceivers() {
+  const w = document.getElementById('whatif');
+  return !!(state.replay || (w && !w.hidden));
+}
+function badgeOpacity() {
+  if (receiverIconsVisible()) return '1';
+  if (inspectingReceivers()) return '0.55';
+  return '0';
+}
+function syncReceiverIconClass() {
+  document.body.classList.toggle('show-rcv-icons', receiverIconsVisible());
+  document.body.classList.toggle('inspect-rcv', inspectingReceivers() && !receiverIconsVisible());
+}
 const v3 = new THREE.Vector3();
 function updateBadges() {
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
@@ -1052,6 +1109,7 @@ function updateBadges() {
     const d = Math.round(a._hitR * 2);
     el.style.transform = `translate(${(a._hitP.x - d / 2).toFixed(0)}px,${(a._hitP.y - d / 2).toFixed(0)}px)`; el.style.width = el.style.height = d + 'px';
     el.classList.toggle('hov', hoverId === a.src.id);
+    el.style.opacity = receiverIconsVisible() ? '1' : '0';
   });
   const items = [];
   actors.forEach((a) => {
@@ -1073,7 +1131,8 @@ function updateBadges() {
   });
   items.forEach(({ el, sx, sy, edge, ang }) => {
     const c = el._c || (el._c = {}), L = sx.toFixed(1) + 'px', T = sy.toFixed(1) + 'px', E2 = edge ? 'e' : '';
-    if (c.o !== '1') el.style.opacity = c.o = '1';
+    const op = badgeOpacity();
+    if (c.o !== op) el.style.opacity = c.o = op;
     if (c.e !== E2) { el.classList.toggle('edge', edge); c.e = E2; }
     if (edge) { const A = (ang * 180 / Math.PI).toFixed(0); if (c.a !== A) { el.style.setProperty('--ang', A + 'deg'); c.a = A; } }
     if (c.l !== L || c.t !== T) { el.style.left = c.l = L; el.style.top = c.t = T; }
@@ -1111,7 +1170,7 @@ function frameAssist(dt) {
         back = Math.max(back, Math.abs(_rv.x) / (asp * 0.9 * tMax) + _rv.z + dolly); // extra pull-back if even 80° can't hold it
       }
     });
-    fovT = clampN(2 * Math.atan(need) * 180 / Math.PI, baseFov, 80); dollyT = clampN(back, 0, 12);
+    fovT = clampN(2 * Math.atan(need) * 180 / Math.PI, baseFov, camera.aspect < 1 ? 88 : 80); dollyT = clampN(back, 0, camera.aspect < 1 ? 18 : 12);
     if (s.phase === 'presnap') { s._preFov = fovT; s._preDolly = dollyT; }
     else { // never zoom in vs the pre-snap frame; classic also freezes the first 0.35s so the snap isn't a camera pop (v6)
       fovT = Math.max(fovT, s._preFov || 0); dollyT = Math.max(dollyT, s._preDolly || 0);
@@ -1139,10 +1198,12 @@ function updateCamera(dt, qb) {
     // pre-snap: same raised, pulled-back framing for every formation so both wideouts + backfield routes are in view;
     // after the snap ease into the normal over-the-shoulder follow.
     const pre = !classic && state.sim && state.sim.phase === 'presnap' && state.yawTarget === 0 ? 1 : 0;
-    const back = 6.5 + pre * 9.5, up = 4.6 + pre * 9.4;
-    tPos.set(qx + 0.7 * (1 - pre) - Math.sin(state.yaw) * (6 + pre * 4), up, qz + Math.cos(state.yaw) * back);
-    const look = 24;
-    tLook.set(qx + Math.sin(state.yaw) * look, 0, qz - Math.cos(state.yaw) * look);
+    // v16.1: closer, lower Madden-style behind-QB framing; frameAssist still keeps outside receivers in view
+    const tall = camera.aspect < 1;
+    const back = (tall ? 7.4 : 4.7) + pre * (tall ? 8.2 : 5.8), up = (tall ? 4.3 : 3.05) + pre * (tall ? 6.6 : 5.05);
+    tPos.set(qx + 0.55 * (1 - pre) - Math.sin(state.yaw) * (5.4 + pre * 3.4), up, qz + Math.cos(state.yaw) * back);
+    const look = 22;
+    tLook.set(qx + Math.sin(state.yaw) * look, 0.22, qz - Math.cos(state.yaw) * look);
     if (dolly > 0.01) { tPos.x -= Math.sin(state.yaw) * dolly; tPos.z += Math.cos(state.yaw) * dolly; tPos.y += dolly * 0.45; } // v9 framing assist
     if (state.sim && state.sim.phase === 'live' && state.sim.t > 0.55 && !state.sim.ball) { tPos.z -= 0.35; tPos.y -= 0.12; } // settle after the drop
     if (state.sim && state.sim.ball && state.sim.phase === 'flight') { tLook.x += (W(state.sim.ball.x) - tLook.x) * 0.18; tLook.z += (Z(state.sim.ball.y) - tLook.z) * 0.18; }
@@ -1176,7 +1237,7 @@ const drags = new Map();
 const HIT_DESK = 64, HIT_TOUCH = 80; // v11: slightly larger so edge/sideline badges still register
 const _ha = new THREE.Vector3(), _hb = new THREE.Vector3();
 function isUI(t) {
-  return !!(t && t.closest && t.closest('button:not(:disabled), select, input, textarea, a, label, .pop:not([hidden]), #menu:not([hidden]), #designer:not([hidden]), #result:not([hidden]), [id^="pi-"]:not(#pi-hud):not(#pi-toast), [data-ui]'));
+  return !!(t && t.closest && t.closest('button:not(:disabled), select, input, textarea, a, label, .pop:not([hidden]), #menu:not([hidden]), #designer:not([hidden]), #result:not([hidden]), #whatif:not([hidden]), #series-summary:not([hidden]), #hub-drawer:not([hidden]), #rapid-banner:not([hidden]), #history:not([hidden]), [id^="pi-"]:not(#pi-hud):not(#pi-toast), [data-ui]'));
 }
 function canThrowNow() { const s = state.sim; return !!s && !state.replay && s.phase === 'live' && !s.ball && !s.throwInfo; }
 function eligible(a) { const s = state.sim; if (a.kind !== 'wr') return false; if (s.run && !s.rpoThrow) return !!(s.play.rpo && s.play.rpo.target === a.src.id); return true; } // v10: every WR/TE/RB on the field
@@ -1243,11 +1304,23 @@ window.addEventListener('blur', () => setRoutes(false));
 function updateRoutesBtn() { rb.hidden = !routesAllowed(); }
 $('routes-pro').checked = localStorage.getItem('pocketiq3d.routesAtPro') !== 'off';
 $('routes-pro').onchange = (e) => { localStorage.setItem('pocketiq3d.routesAtPro', e.target.checked ? 'on' : 'off'); updateRoutesBtn(); };
+function syncIconBoxes() {
+  const on = localStorage.getItem('pocketiq3d.showReceiverIcons') === 'on';
+  ['opt-icons', 'opt-icons-menu'].forEach((id) => { const el = $(id); if (el) el.checked = on; });
+  document.body.classList.toggle('show-rcv-icons', on);
+}
+function setReceiverIcons(on) {
+  localStorage.setItem('pocketiq3d.showReceiverIcons', on ? 'on' : 'off');
+  syncIconBoxes();
+}
+['opt-icons', 'opt-icons-menu'].forEach((id) => { const el = $(id); if (el) el.onchange = (e) => setReceiverIcons(e.target.checked); });
+try { if (localStorage.getItem('pocketiq3d.showReceiverIcons') == null) localStorage.setItem('pocketiq3d.showReceiverIcons', 'off'); } catch (e) {}
+syncIconBoxes();
 window.addEventListener('keydown', (e) => {
   const sim = state.sim; if (!sim) return;
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.code === 'Escape') { closePops(); $('menu').hidden = true; }
-  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (sim.phase === 'presnap') doSnap(); else if (sim.phase === 'done' && !$('result').hidden) goNext(); }
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (sim.phase === 'presnap') doSnap(); else if (sim.phase === 'done' && (!$('result').hidden || ($('rapid-banner') && !$('rapid-banner').hidden))) goNext(); }
   if (e.code === 'KeyN' && sim.phase === 'done') goNext();
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
   if (n >= 0 && sim.phase === 'live' && !e.repeat) {
@@ -1271,15 +1344,19 @@ function goNext(e) {
   const now = performance.now(); if (now - lastNext < 300) return; lastNext = now;
   const nb = $('next-btn'); nb.classList.add('pressed'); setTimeout(() => nb.classList.remove('pressed'), 160); nb.blur();
   state.replay = null; state.intPending = null; state.intT = null; state.celebrate = null; state.postT = null; setView('qb');
+  if (window.QB16 && window.QB16.dismissWhatIf) window.QB16.dismissWhatIf();
+  if (window.QB16 && window.QB16.cancelRapid) window.QB16.cancelRapid();
+  if (window.QB16 && window.QB16.beforeNext && window.QB16.beforeNext()) return; // v16 series / practice / lock
   if (window.PocketHub && window.PocketHub.beforeNext && window.PocketHub.beforeNext()) return; // v8: session end / practice
-  nextPlay(window.PocketHub && window.PocketHub.nextForced ? window.PocketHub.nextForced() : undefined);
+  const locked = window.QB16 && window.QB16.nextForced ? window.QB16.nextForced() : undefined;
+  nextPlay(locked || (window.PocketHub && window.PocketHub.nextForced ? window.PocketHub.nextForced() : undefined));
 }
 $('next-btn').addEventListener('click', goNext);
 $('history-btn').onclick = () => { updateStats(); $('history').hidden = false; };
 $('hist-close').onclick = () => ($('history').hidden = true);
 $('reset-btn').onclick = () => { if (confirm('Clear all saved history?')) { localStorage.setItem(HISTORY_KEY, '[]'); updateStats(); } };
 
-function resize() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = camera.fov = w / h < 1 ? 75 : 62; camera.updateProjectionMatrix(); }
+function resize() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = camera.fov = w / h < 1 ? 82 : 62; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize); resize();
 
 // ---------------- simulation stepping w/ interpolation ----------------
@@ -1298,10 +1375,12 @@ const smooth01 = (x) => { x = clampN(x, 0, 1); return x * x * (3 - 2 * x); };
 const lerpN = (a, b, k) => a + (b - a) * k;
 const SECONDARY = new Set(['C', 'N', 'FS', 'SS', 'DB', 'CB', '$', 'Q']);
 function buildFor(kind, src) {
-  if (kind === 'ol' || kind === 'dl') return 'big';
-  if (kind === 'wr') return src.id === 'Y' || src.id === 'RB' ? 'mid' : 'skill';
-  if (kind === 'def') return SECONDARY.has(src.label) ? 'skill' : 'mid';
-  return 'skill';
+  if (kind === 'qb') return 'qb';
+  if (kind === 'ol') return 'ol';
+  if (kind === 'dl') return 'dl';
+  if (kind === 'wr') return src.id === 'Y' ? 'te' : (src.id === 'RB' || (src.id === 'H' && src.y <= -2.5) ? 'rb' : 'wr');
+  if (kind === 'def') return SECONDARY.has(src.label) ? 'db' : 'lb';
+  return 'wr';
 }
 function frameContext(sim, hasBall, ballF) {
   C.sim = sim; C.presnap = sim.phase === 'presnap' && !state.replay;
@@ -1368,16 +1447,16 @@ function stance(a, T, u, dm) {
     return;
   }
   if (a.kind === 'ol' || (id === 'Y' && Math.abs(p.x) < 7.5 && Math.abs(p.z) < 2.2)) { // 3-point
-    T.hy = -0.42; T.lean = -1.05; T.sRx = 1.25; T.eRx = 0.05; T.sLx = 0.95; T.eLx = 0.55; T.hPitch = 0.85; legsFor(T, dm, -0.08, 0.28); T.tLz = T.tRz = 0.16; return;
+    T.hy = -0.46; T.lean = -1.12; T.sRx = 1.28; T.eRx = 0.05; T.sLx = 0.98; T.eLx = 0.55; T.hPitch = 0.88; legsFor(T, dm, -0.1, 0.3); T.tLz = T.tRz = 0.18; return;
   }
-  if (a.kind === 'dl') { const de = /^DE/.test(id); T.hy = -0.48; T.lean = -1.15; T.sRx = 1.35; T.eRx = 0.05; T.sLx = de ? 0.7 : 1.35; T.eLx = de ? 0.7 : 0.05; T.hPitch = 0.95; legsFor(T, dm, -0.05, 0.32); T.tLz = T.tRz = 0.15; return; }
+  if (a.kind === 'dl') { const de = /^DE/.test(id); T.hy = -0.52; T.lean = -1.22; T.sRx = 1.4; T.eRx = 0.05; T.sLx = de ? 0.72 : 1.4; T.eLx = de ? 0.72 : 0.05; T.hPitch = 0.98; legsFor(T, dm, -0.06, 0.34); T.tLz = T.tRz = 0.16; return; }
   if (id === 'RB') { T.hy = -0.18; T.lean = -0.6; T.sLx = T.sRx = 0.72; T.eLx = T.eRx = 0.2; T.sLz = T.sRz = 0.1; T.hPitch = 0.5; legsFor(T, dm, 0, 0); T.tLz = T.tRz = 0.14; return; }
   if (a.kind === 'wr') { T.hy = -0.13; T.lean = -0.42; T.sLx = 0.45; T.sRx = -0.3; T.eLx = 0.9; T.eRx = 0.7; T.hPitch = 0.35; legsFor(T, dm, -0.26, 0.22); lookAt(T, u, p.x, p.z, 0, 0, 1.0); return; }
   // defense
   const wr = nearestOf(a, ['wr'], 2.4);
   if (SECONDARY.has(lab) && wr && !/S$/.test(lab)) { T.hy = -0.25; T.lean = -0.55; T.sLx = T.sRx = 0.95; T.eLx = T.eRx = 0.85; T.hPitch = 0.5; legsFor(T, dm, -0.12, 0.12); T.tLz = T.tRz = 0.12; return; } // press
   if (SECONDARY.has(lab)) { const s = /S$/.test(lab); T.hy = s ? -0.08 : -0.13; T.lean = s ? -0.22 : -0.34; T.sLx = T.sRx = 0.35; T.eLx = T.eRx = 0.9; T.hPitch = 0.3; legsFor(T, dm, -0.16, 0.18); lookAt(T, u, p.x, p.z, 0, 4); return; }
-  T.hy = -0.22; T.lean = -0.5; T.sLx = T.sRx = 0.7; T.eLx = T.eRx = 1.0; T.hPitch = 0.45; legsFor(T, dm, -0.06, 0.06); T.tLz = T.tRz = 0.14; lookAt(T, u, p.x, p.z, 0, 4); // LB
+  T.hy = -0.28; T.lean = -0.62; T.sLx = T.sRx = 0.82; T.eLx = T.eRx = 1.05; T.hPitch = 0.5; legsFor(T, dm, -0.08, 0.1); T.tLz = T.tRz = 0.16; lookAt(T, u, p.x, p.z, 0, 4); // LB
 }
 function qbLive(a, T, u, dm, speed, vf, vr, dt) {
   const p = a.g.position;
@@ -1440,19 +1519,20 @@ function animateActor(a, x, y, dt, qbW) {
     if (speed > 0.35) gait(T, u, dm, speed, vf, vr, dt); else { T.hy = -0.05; legsFor(T, dm, -0.08, 0.1); }
     const p = g.position;
     if (a.kind === 'ol') {
-      const opp = nearestOf(a, ['dl', 'def'], 1.7);
-      T.hy -= C.runPlay ? 0.2 : 0.28; T.lean = C.runPlay ? -0.65 : -0.35; legsFor(T, dm, -0.1, 0.22);
-      if (speed > 0.35) { u.phase += dt * 7; const s = Math.sin(u.phase); T.tL += 0.12 * s; T.tR -= 0.12 * s; T.tLz = T.tRz = 0.2 + 0.08 * s; } // kick-slide / choppy feet
-      if (opp) { T.sLx = T.sRx = 1.4; T.eLx = T.eRx = 0.25; T.sLz = T.sRz = -0.1; T.lean -= 0.1; lookAt(T, u, p.x, p.z, opp.g.position.x, opp.g.position.z, 0.6); }
+      const opp = nearestOf(a, ['dl', 'def'], 1.85);
+      const tackle = id === 'OL0' || id === 'OL4';
+      T.hy -= C.runPlay ? 0.2 : (tackle ? 0.22 : 0.3); T.lean = C.runPlay ? -0.65 : (tackle ? -0.28 : -0.4); legsFor(T, dm, tackle ? -0.16 : -0.08, tackle ? 0.28 : 0.2);
+      if (speed > 0.28) { u.phase += dt * (tackle ? 8.2 : 6.6); const s = Math.sin(u.phase); T.tL += 0.14 * s; T.tR -= 0.14 * s; T.tLz = T.tRz = (tackle ? 0.26 : 0.18) + 0.08 * s; }
+      if (opp) { T.sLx = T.sRx = 1.48; T.eLx = T.eRx = 0.22; T.sLz = T.sRz = -0.12; T.lean -= 0.12; lookAt(T, u, p.x, p.z, opp.g.position.x, opp.g.position.z, 0.6); }
       else { T.sLx = T.sRx = 0.95; T.eLx = T.eRx = 1.3; T.sLz = T.sRz = 0.05; }
     } else if (a.kind === 'dl') {
-      const row = C.rowBy[id], mv = (row && row.move) || '', ol = nearestOf(a, ['ol'], 1.7), qbp = C.qbA.g.position, dq = Math.hypot(qbp.x - p.x, qbp.z - p.z);
+      const row = C.rowBy[id], mv = (row && row.move) || '', ol = nearestOf(a, ['ol'], 1.85), qbp = C.qbA.g.position, dq = Math.hypot(qbp.x - p.x, qbp.z - p.z);
       if (ol && !C.ended) {
-        T.lean = -0.7; T.hy -= 0.22; legsFor(T, dm, -0.05, 0.35); u.phase += dt * 8; const s = Math.sin(u.phase); T.tL += 0.15 * s; T.tR -= 0.15 * s;
-        if (/swim/.test(mv)) { const w = Math.max(0, Math.sin(u.t * 4.2)); T.sRx = 1.3 + 1.5 * w; T.sRz = 0.35 * w; T.eRx = 0.4 + 0.7 * w; T.sLx = 1.35; T.eLx = 0.3; T.sLz = -0.15; }
-        else if (/bull/.test(mv)) { T.sLx = T.sRx = 1.45; T.eLx = T.eRx = 0.2; T.sLz = T.sRz = -0.12; T.lean = -0.8; }
-        else if (/rip|speed/.test(mv)) { const side = p.x < qbp.x ? 1 : -1, w = Math.max(0, Math.sin(u.t * 5)); T.roll = side * 0.35; T.sRx = 0.2 + 2.0 * w; T.eRx = 1.7; T.sLx = 1.2; T.eLx = 0.3; T.lean = -0.75; }
-        else { T.sLx = T.sRx = 1.3; T.eLx = T.eRx = 0.35; }
+        T.lean = -0.74; T.hy -= 0.24; legsFor(T, dm, -0.05, 0.38); u.phase += dt * 8.4; const s = Math.sin(u.phase); T.tL += 0.16 * s; T.tR -= 0.16 * s;
+        if (/swim/.test(mv)) { const w = Math.max(0, Math.sin(u.t * 4.2)); T.sRx = 1.3 + 1.55 * w; T.sRz = 0.4 * w; T.eRx = 0.4 + 0.75 * w; T.sLx = 1.35; T.eLx = 0.3; T.sLz = -0.15; }
+        else if (/bull/.test(mv)) { T.sLx = T.sRx = 1.5; T.eLx = T.eRx = 0.18; T.sLz = T.sRz = -0.14; T.lean = -0.86; T.hy -= 0.04; }
+        else if (/rip|speed/.test(mv)) { const side = p.x < qbp.x ? 1 : -1, w = Math.max(0, Math.sin(u.t * 5)); T.roll = side * 0.42; T.sRx = 0.2 + 2.05 * w; T.eRx = 1.7; T.sLx = 1.2; T.eLx = 0.3; T.lean = -0.78; }
+        else { T.sLx = T.sRx = 1.32; T.eLx = T.eRx = 0.32; }
       } else if (dq < 2.6 && !C.ended) { T.sLx = T.sRx = 1.35; T.eLx = T.eRx = 0.3; T.sLz = T.sRz = -0.2; }
       lookAt(T, u, p.x, p.z, qbp.x, qbp.z, 0.8);
     } else if (a.kind === 'wr') {
@@ -1473,6 +1553,7 @@ function animateActor(a, x, y, dt, qbW) {
       const qbp = C.qbA.g.position;
       lookAt(T, u, p.x, p.z, qbp.x, qbp.z, 1.0);
       if (C.hasBall && C.ti && !C.ended) { const bx = W(sim.ball ? sim.ball.to.x : 0), bz = Z(sim.ball ? sim.ball.to.y : 0); if (sim.ball && Math.hypot(bx - p.x, bz - p.z) < 3 && C.ballF > 0.6) { T.sLx = T.sRx = 2.2; T.eLx = T.eRx = 0.4; lookAt(T, u, p.x, p.z, ball.position.x, ball.position.z, 1.6); } }
+      if (!SECONDARY.has(a.src.label) && C.sim && C.sim.phase === 'live' && !C.hasBall) { T.lean = Math.min(T.lean, -0.28); T.hYaw = clampN(T.hYaw, -1.05, 1.05); }
       const r = C.res;
       if (r && r.cause === 'pbu' && r.defender === id && C.hasBall && C.ballF > 0.78) { const k = Math.sin(clampN((C.ballF - 0.78) / 0.22, 0, 1) * Math.PI); T.hy += 0.32 * k; T.sLx = T.sRx = 2.65; T.eLx = T.eRx = 0.15; T.tL += 0.4 * k; T.kL += 0.8 * k; }
     }
@@ -1685,10 +1766,10 @@ function frameBody(now) {
       if (pad.connected) chip.textContent = (pad.family === 'ps' ? 'PS' : 'Xbox') + ' · ' + Pad.status().glyphs.join(' ');
     }
     if (pad.connected && sim) {
-      if (pad.lt) setRoutes(true); else if (!rb.dataset.pid && !state._rHeld) setRoutes(false);
+      if (pad.lt) { state._routeFlashUntil = 0; state.routeAlpha = 1; setRoutes(true); } else if (!rb.dataset.pid && !state._rHeld && !state._routeFlashUntil) setRoutes(false);
       if (Math.abs(pad.look.x) > 0.2) state.yawTarget = Math.max(-0.95, Math.min(0.95, state.yawTarget + pad.look.x * 0.045));
       if (pad.snapEdge && sim.phase === 'presnap') doSnap();
-      else if (pad.nextEdge && sim.phase === 'done' && !$('result').hidden) goNext();
+      else if (pad.nextEdge && sim.phase === 'done' && (!$('result').hidden || ($('rapid-banner') && !$('rapid-banner').hidden))) goNext();
       if (sim.phase === 'live' && sim.t > 0.12) {
         pad.throws.forEach((th) => {
           const prog = sim.play.progression || [];
@@ -1750,7 +1831,8 @@ function frameBody(now) {
       try { animateActor(a, x, y, dt, qbW); } catch (e) { frameErr('animate', e); }
       if (a.kind === 'wr') {
         const isBest = sim.phase === 'done' && a.src.id === sim.play.correct;
-        const ring = a.g.userData.ring, op = isBest ? 0.9 : (sim.phase === 'live' && a.kind === 'wr' && eligible(a) ? 0.35 : 0);
+        const icons = receiverIconsVisible(), inspect = inspectingReceivers();
+        const ring = a.g.userData.ring, op = inspect && isBest ? 0.55 : (!icons ? 0 : (isBest ? 0.9 : (sim.phase === 'live' && a.kind === 'wr' && eligible(a) ? 0.35 : 0)));
         ring.material.opacity = op; ring.visible = op > 0;
         if (op > 0) ring.material.color.setHex(isBest ? 0x3ee08f : 0xffd23f);
       }
@@ -1760,7 +1842,7 @@ function frameBody(now) {
       else { const b0 = sim.ball; sim.ball = null; try { updateBall(sim, 0, qbA.g); } finally { sim.ball = b0; } } // (no per-frame object spread)
     } catch (e) { frameErr('ball', e); }
     try { updateCamera(dt, qbPos); } catch (e) { frameErr('camera', e); }
-    try { updateBadges(); updateTaunt(); } catch (e) { frameErr('badges', e); }
+    try { tickRouteFlash(); updatePocketCue(); syncReceiverIconClass(); updateBadges(); updateTaunt(); } catch (e) { frameErr('badges', e); }
   }
 }
 // v10: the rAF loop can never die: each section is isolated, errors are logged once per kind and the game keeps going,
@@ -1786,5 +1868,5 @@ function frame(now) {
 updateStats();
 nextPlay();
 requestAnimationFrame(frame);
-window.__qb3d = { routeLines, routeGroup, drawRouteOverlay, setScaleDebug, scaleDbg, heightYd, boxMap, renderer, scene, state, E, D, M, nextPlay, doSnap, throwTo, setView, camera, actors, setProtection, setAudible, setMode, startPlay: (p) => nextPlay(p), updateStats, DIFF, goNext, setPoolFilter: (f) => { state.poolFilter = f; state.order = []; }, setDiff: (d) => { state.diff = d; $('difficulty').value = d; localStorage.setItem('pocketiq3d.diff', d); }, Pad, Open };
+window.__qb3d = { routeLines, routeGroup, drawRouteOverlay, setScaleDebug, scaleDbg, heightYd, boxMap, renderer, scene, state, E, D, M, nextPlay, doSnap, throwTo, setView, camera, actors, setProtection, setAudible, setMode, startPlay: (p) => nextPlay(p), updateStats, DIFF, goNext, flashRoutes, setPoolFilter: (f) => { state.poolFilter = f; state.order = []; }, setDiff: (d) => { state.diff = d; $('difficulty').value = d; localStorage.setItem('pocketiq3d.diff', d); }, Pad, Open };
 window.dispatchEvent(new Event('pocketiq:ready'));
