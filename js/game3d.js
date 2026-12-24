@@ -62,7 +62,8 @@ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 40, bottom: -36, n
 sun.shadow.bias = -0.00045;
 sun.shadow.radius = LIGHT ? 1 : 2.2;
 scene.add(sun, sun.target);
-const fill = new THREE.DirectionalLight(0x9ec4ff, 0.35); fill.position.set(30, 18, -40); scene.add(fill);
+const fill = new THREE.DirectionalLight(0x9ec4ff, 0.42); fill.position.set(30, 18, -40); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffd7a1, 0.38); rim.position.set(-12, 10, 28); scene.add(rim);
 
 // Procedural stadium / softbox environment (no external HDRI).
 (function bakeEnv() {
@@ -89,18 +90,23 @@ let LOS = 35; // absolute yard line (own goal = 0)
 const fieldGroup = new THREE.Group(); scene.add(fieldGroup);
 
 function fieldTexture() {
-  const PX = 16, w = Math.round(53.33 * PX), h = 120 * PX;
+  const PX = 18, w = Math.round(53.33 * PX), h = 120 * PX;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
   const rowOf = (abs) => (120 - (abs + 10)) * PX; // abs: -10..110
   for (let yd = 0; yd < 100; yd += 5) {
     const dark = (yd / 5) % 2;
-    g.fillStyle = dark ? '#2c7a3c' : '#246b34';
+    g.fillStyle = dark ? '#2a7340' : '#1f6234';
     g.fillRect(0, rowOf(yd + 5), w, 5 * PX);
-    // mowed grain
-    g.fillStyle = dark ? '#31844522' : '#1f5e2e22';
-    for (let x = 0; x < w; x += 7) g.fillRect(x, rowOf(yd + 5), 3, 5 * PX);
+    g.fillStyle = dark ? '#348a4a33' : '#1a542c33';
+    for (let x = 0; x < w; x += 5) g.fillRect(x, rowOf(yd + 5), 2, 5 * PX);
+    g.fillStyle = dark ? '#3d9a5422' : '#174e2833';
+    for (let i = 0; i < 90; i++) g.fillRect((i * 37 + yd * 13) % w, rowOf(yd + 5) + ((i * 19) % (5 * PX)), 1, 3);
   }
+  // hash-mark wear down the middle of the field
+  const wear = g.createLinearGradient(w * 0.38, 0, w * 0.62, 0);
+  wear.addColorStop(0, '#0000'); wear.addColorStop(0.5, '#0b2a1444'); wear.addColorStop(1, '#0000');
+  g.fillStyle = wear; g.fillRect(0, rowOf(100), w, 100 * PX);
   g.fillStyle = '#123f86'; g.fillRect(0, rowOf(110), w, 10 * PX); // opponent EZ (top)
   g.fillStyle = '#7d1414'; g.fillRect(0, rowOf(0), w, 10 * PX);
   g.fillStyle = '#ffffffcc'; g.font = `bold ${PX * 6}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -116,7 +122,12 @@ function fieldTexture() {
   g.font = `bold ${PX * 2.75}px system-ui,sans-serif`; // ~6 ft cap height
   for (let yd = 10; yd <= 90; yd += 10) {
     const n = String(yd <= 50 ? yd : 100 - yd);
-    [[8 * PX, Math.PI / 2], [w - 8 * PX, -Math.PI / 2]].forEach(([x, rot]) => { g.save(); g.translate(x, rowOf(yd)); g.rotate(rot); g.fillText(n.split('').join(' '), 0, 0); g.restore(); });
+    [[8 * PX, Math.PI / 2], [w - 8 * PX, -Math.PI / 2]].forEach(([x, rot]) => {
+      g.save(); g.translate(x, rowOf(yd)); g.rotate(rot); g.fillText(n.split('').join(' '), 0, 0);
+      const dir = yd < 50 ? 1 : yd > 50 ? -1 : 0;
+      if (dir) { g.beginPath(); g.moveTo(dir * PX * 2.4, -PX * 0.55); g.lineTo(dir * PX * 3.3, 0); g.lineTo(dir * PX * 2.4, PX * 0.55); g.closePath(); g.fill(); }
+      g.restore();
+    });
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -144,8 +155,8 @@ apron.rotation.x = -Math.PI / 2; apron.position.y = -0.02; apron.receiveShadow =
 })();
 
 // v9: switchable stadium surroundings (dome / hs / bowl). ONLY the surroundings change; turf, apron, borders and goal posts are shared.
-const STADIUMS = { bowl: 'Outdoor Bowl', dome: 'Indoor Dome', hs: 'High School' };
-const stadiumKey = () => { const v = localStorage.getItem('pocketiq3d.stadium'); return STADIUMS[v] ? v : 'bowl'; };
+const STADIUMS = { flagship: 'Night Broadcast Stadium' };
+const stadiumKey = () => 'flagship';
 let stadiumGroup = null, stadiumCur = null;
 function disposeGroup(g) {
   const seen = new Set();
@@ -180,8 +191,24 @@ function lightTowers(g, towers, h, mat) {
   towers.forEach(([x, z], i) => { o.position.set(x, h / 2, z); o.rotation.set(0, 0, 0); o.updateMatrix(); poles.setMatrixAt(i, o.matrix); o.position.set(x, h + 1, z); o.lookAt(0, 0, 0); o.updateMatrix(); lamps.setMatrixAt(i, o.matrix); });
   g.add(poles, lamps);
 }
+function glowSprite(color) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const grd = x.createRadialGradient(32, 32, 2, 32, 32, 30); grd.addColorStop(0, color); grd.addColorStop(1, '#0000');
+  x.fillStyle = grd; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+}
+function skyDome() {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 256; const x = c.getContext('2d');
+  const grd = x.createLinearGradient(0, 0, 0, 256); grd.addColorStop(0, '#07101f'); grd.addColorStop(0.45, '#12203a'); grd.addColorStop(0.78, '#1b2c4a'); grd.addColorStop(1, '#243656');
+  x.fillStyle = grd; x.fillRect(0, 0, 16, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(210, 24, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false }));
+  return m;
+}
 const STADIUM_BUILD = {
-  bowl(g, rich) { // huge open-air bowl at night: 6 tiers, light towers, ribbon boards
+  flagship(g, rich) { return STADIUM_BUILD.bowl(g, rich); },
+  bowl(g, rich) { // flagship night broadcast bowl: multi-tier, crowd, floodlights, sky
     const mat = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.9 }), seat = new THREE.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.8 });
     if (rich) { seat.map = crowdTex('#26324a', 1400); seat.color.set(0xffffff); }
     const parts = { 0: [], 1: [] }, T = rich ? 6 : 4;
@@ -192,7 +219,16 @@ const STADIUM_BUILD = {
     }
     instBoxes(g, parts[0], mat); instBoxes(g, parts[1], seat); ribbonBoards(g, 2.4);
     lightTowers(g, [[-72, -60], [72, -60], [-72, 60], [72, 60]], 44, mat);
-    return { bg: 0x0a1424, fog: [70, 190] };
+    g.add(skyDome());
+    const glow = glowSprite('#fff4cc');
+    [[-72, 46, -60], [72, 46, -60], [-72, 46, 60], [72, 46, 60]].forEach(([x, y, z]) => { const s = new THREE.Sprite(glow); s.position.set(x, y, z); s.scale.set(18, 18, 1); g.add(s); });
+    const pylon = new THREE.MeshStandardMaterial({ color: 0xff6a00, emissive: 0x662200, roughness: 0.45 });
+    [[-26.2, -50], [26.2, -50], [-26.2, 50], [26.2, 50]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 0.28), pylon); p.position.set(x, 0.28, z); g.add(p); });
+    const bench = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    [-1, 1].forEach((sd) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 18), bench); b.position.set(sd * 30.4, 0.28, 0); g.add(b); });
+    const marker = new THREE.MeshStandardMaterial({ color: 0xf97316 });
+    for (let yd = -40; yd <= 40; yd += 10) { [-1, 1].forEach((sd) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1, 0.7), marker); m.position.set(sd * 28.6, 0.55, -yd); g.add(m); }); }
+    return { bg: 0x0a1424, fog: [78, 210] };
   },
   dome(g, rich) { // huge indoor stadium: closed bowl, roof with truss ring + light ring, bright even lighting
     const mat = new THREE.MeshStandardMaterial({ color: 0x232a36, roughness: 0.85 }), seat = new THREE.MeshStandardMaterial({ color: 0x3a4660, roughness: 0.8 });
@@ -231,7 +267,7 @@ const STADIUM_BUILD = {
   },
 };
 function setStadium(key) {
-  key = STADIUMS[key] ? key : 'bowl';
+  key = 'flagship';
   if (stadiumGroup) { fieldGroup.remove(stadiumGroup); disposeGroup(stadiumGroup); }
   stadiumGroup = new THREE.Group(); stadiumGroup.name = 'stadium-' + key;
   const env = STADIUM_BUILD[key](stadiumGroup, !LIGHT || GFX === 'high');
@@ -246,7 +282,7 @@ window.__setStadium = setStadium; window.__stadium = () => stadiumCur; window.__
 setStadium(stadiumKey());
 // Goal posts (part of the field: never change)
 [-1, 1].forEach((s) => {
-  const gp = new THREE.Group(), ym = new THREE.MeshStandardMaterial({ color: 0xffd400, emissive: 0x332a00 });
+  const gp = new THREE.Group(), ym = new THREE.MeshStandardMaterial({ color: 0xffd400, emissive: 0x3a3000, roughness: 0.35, metalness: 0.25 });
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.333), ym); post.position.y = 1.667; gp.add(post);
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.167), ym); bar.rotation.z = Math.PI / 2; bar.position.y = 3.333; gp.add(bar); // crossbar 10 ft
   [-3.083, 3.083].forEach((x) => { const u = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 11.67), ym); u.position.set(x, 3.333 + 5.835, 0); gp.add(u); }); // 18'6" apart, 35 ft tall
@@ -299,13 +335,15 @@ function makePlayer(team, num, opts = {}) {
   return g0;
 }
 function makePlayer0(team, num, opts = {}) {
-  const build = opts.build || 'skill', skin = (num * 7 + (team === TEAM_D ? 1 : 0)) % 3;
+  const build = opts.build || 'skill', skin = (num * 7 + (team === TEAM_D ? 1 : 0)) % 5;
   const key = team.jersey + '|' + num + '|' + build + '|' + (opts.hit || '');
   const pool = playerPool.get(key);
   if (pool && pool.length) { const g = pool.pop(); resetPose(g); scene.add(g); return g; }
   const g = RK.build(team, num, build, skin, LIGHT ? 'core' : 'full');
   const ring = new THREE.Mesh(geo.ring, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.visible = false; g.add(ring);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.018; g.add(shadow);
   Object.assign(g.userData, { ring, poolKey: key, phase: Math.random() * 6, heading: 0, cur: RK.zeroPose(), tgt: RK.zeroPose(), vx: 0, vz: 0, acc: 0, pvf: 0, angV: 0, fallT: 0, t: 0, first: true });
   if (opts.hit) { const h = new THREE.Mesh(geo.hit, new THREE.MeshBasicMaterial({ visible: false })); h.position.y = 1.2; h.userData.hitFor = opts.hit; g.add(h); g.userData.hit = h; }
   scene.add(g);
@@ -450,7 +488,7 @@ function updateScaleDebug() {
 // True size is 6.7 x 11 in; for readability on a phone the ball group is drawn at BALL_VIS x (documented in README v9).
 const BALL_VIS = 1.45;
 const ball = new THREE.Group();
-const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.093, 18, 12), new THREE.MeshStandardMaterial({ color: 0x9a4a16, roughness: 0.55, emissive: 0x5a2810, depthTest: false, depthWrite: false, transparent: true }));
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.093, 22, 16), new THREE.MeshPhysicalMaterial({ color: 0x8a3e14, roughness: 0.48, metalness: 0.04, clearcoat: 0.35, clearcoatRoughness: 0.4, emissive: 0x3a1808, depthTest: false, depthWrite: false, transparent: true }));
 ballMesh.scale.set(1, 1, 1.645); ballMesh.castShadow = true; ballMesh.frustumCulled = false; ballMesh.renderOrder = 20; ball.add(ballMesh); // v11: transparent+no depth so sideline/result ball stays readable over bodies
 const laceMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true });
 const lace = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.014, 0.1), laceMat); lace.position.y = 0.09; ballMesh.add(lace);
@@ -672,7 +710,7 @@ function setAudible(id) {
   state.audible = id || null; state.audAnswered = true; rebuildSim(); renderAudibles(); updateBubbles();
 }
 function currentPlay() { return state.audible ? M.makeAudible(state.orig, state.audible) : state.orig; }
-function simOpts() { const cfg = DIFF[state.diff]; return { pocketMul: cfg.pocketMul, disguise: cfg.disguise, intMul: cfg.intMul, react: cfg.react, disc: cfg.disc, seed: state.seed, protection: state.prot, front: state.front || undefined }; }
+function simOpts() { const cfg = DIFF[state.diff]; const T = window.QBTimers && window.QBTimers.tierOf(state.diff); return { pocketMul: cfg.pocketMul, disguise: cfg.disguise, intMul: cfg.intMul, react: cfg.react, disc: cfg.disc, seed: state.seed, protection: state.prot, front: state.front || undefined, diff: state.diff, tier: T && T.id, speedMul: T && T.speed, tempo: T && T.tempo }; }
 function rebuildSim() {
   const play = currentPlay();
   if (play.protection && !state.protTouched) state.prot = play.protection;
@@ -680,6 +718,7 @@ function rebuildSim() {
   state.sim = sim; clearOverlay(); buildActors(sim); snapshotPrev(); setClock(0, sim.sackTime);
   $('prot-grp').hidden = play.type === 'run'; $('b-prot').hidden = play.type === 'run'; protSel.value = sim.protId || 'BOB'; syncProtButtons();
   $('concept').textContent = `${state.audible ? state.orig.name + ' → ' : ''}${play.name.replace(' (audible)', '')} · ${D.FORMATIONS[play.formation].name}`;
+  const mb = $('motion-btn'); if (mb) mb.hidden = play.type === 'run';
 }
 protSel.addEventListener('change', () => (state.protTouched = true));
 // ---- v5 bubbles: one popover at a time; tap bubble again / outside / Esc closes; snap closes ----
@@ -964,7 +1003,7 @@ function updateStats() {
   const all = loadHistory();
   $('streak').textContent = state.session.streak;
   const h = all.filter((r) => (r.mode || 'passing') === state.mode);
-  $('avg').textContent = h.length ? Math.round(h.slice(-20).reduce((a, r) => a + (r.sim || 0), 0) / Math.min(20, h.length)) : '—';
+  if ($('avg')) $('avg').textContent = h.length ? Math.round(h.slice(-20).reduce((a, r) => a + (r.sim || 0), 0) / Math.min(20, h.length)) : '—';
   const pct = (arr, k) => { const a = arr.filter((r) => r[k] != null); return a.length ? Math.round(100 * a.filter((r) => r[k]).length / a.length) + '%' : '—'; };
   const avg = (arr) => (arr.length ? Math.round(arr.reduce((a, r) => a + (r.sim || 0), 0) / arr.length) : '—');
   const modeRow = M.MODES.map((m) => { const a = all.filter((r) => (r.mode || 'passing') === m.id); return `<tr${m.id === state.mode ? ' class="cur"' : ''}><td>${m.label}</td><td>${a.length}</td><td>${avg(a)}</td><td>${pct(a, 'covOk')}</td><td>${pct(a, 'presOk')}</td><td>${pct(a, 'protOk')}</td><td>${pct(a, 'readOk')}</td><td>${pct(a, 'runOk')}</td><td>${pct(a, 'audOk')}</td></tr>`; }).join('');
@@ -1105,6 +1144,8 @@ function updateCamera(dt, qb) {
     const look = 24;
     tLook.set(qx + Math.sin(state.yaw) * look, 0, qz - Math.cos(state.yaw) * look);
     if (dolly > 0.01) { tPos.x -= Math.sin(state.yaw) * dolly; tPos.z += Math.cos(state.yaw) * dolly; tPos.y += dolly * 0.45; } // v9 framing assist
+    if (state.sim && state.sim.phase === 'live' && state.sim.t > 0.55 && !state.sim.ball) { tPos.z -= 0.35; tPos.y -= 0.12; } // settle after the drop
+    if (state.sim && state.sim.ball && state.sim.phase === 'flight') { tLook.x += (W(state.sim.ball.x) - tLook.x) * 0.18; tLook.z += (Z(state.sim.ball.y) - tLook.z) * 0.18; }
     }
   }
   if (interceptor && intT != null && intT > 0.4 && !state.replay && state.view === 'qb') { // hold the shot on the celebration
@@ -1660,7 +1701,8 @@ function frameBody(now) {
   if (sim) {
     let alpha = 1;
     if (sim.phase === 'presnap') {
-      // v14: unlimited pre-snap — nothing ticks; the player snaps with SNAP / Space / Enter
+      // v14: unlimited pre-snap. v16: motion still animates until the snap.
+      if (E.tickPresnap) E.tickPresnap(sim, dt);
     } else if (sim.phase !== 'done') {
       state.acc += dt;
       let guard = 0; // v10: bounded catch-up (max 12 engine steps per frame) so a slow frame can't spiral

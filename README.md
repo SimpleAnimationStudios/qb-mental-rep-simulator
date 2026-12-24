@@ -516,3 +516,14 @@ Home → 🎯 Practice now builds a rep list:
 - **Controls.** Tap a receiver for a touch/lob, hold for a bullet. Keyboard 1–5. Gamepad API (`js/gamepad.js`) maps Xbox A/B/X/Y/RB and PlayStation Cross/Circle/Square/Triangle/R1, LT/L2 for routes, sticks for lead and camera.
 - Service worker shell: `v15-madden1`. New runtime files `js/loco.js`, `js/openness.js`, `js/gamepad.js` are precached.
 - Tests: `node tests/v15-openness.cjs`, `node tests/gamepad-unit.cjs`, `node tests/playwright-v15.cjs` (desktop 1280×800, portrait, landscape).
+
+## v16 — 8-play series, Pocket IQ Rating, coverage library, What-If, Training Hub
+
+- **8-Play Game** is the default graded series (`PLAY 1/8` → `8/8`). Only completed graded series move the **Pocket IQ Rating** (0–100) and rank (Rookie → Hall of Fame). **Practice** is unlimited and unrated.
+- Series types: Random, Targeted (weak spots), Situational (3rd & long, red zone, 2-minute, blitz), Custom Playbook.
+- Speed tiers Youth / High School / College / Pro scale route tempo, defender close speed, decision window, and sack clock. Each play carries `decisionWindow`, `catchTime`, and `sackTime`.
+- Outcomes: Touchdown, Completion, Checkdown (safe underneath — never marked an error), Incomplete, Interception, Sack. Streak and on-time release bonuses apply. Live wide-open grading from v15 is unchanged.
+- **What-If Replay** inspects unselected receivers at the same release. Training Hub drawer: QB Lab, Playbook Library, local board + JSON/CSV coach export, custom play builder.
+- Coverage library adds Cover 5, Cover 6, Cover 8 / 8 Press, Cover 3 Weak Buzz, Cover 4 Palms Press, 5- and 6-man pressure, pre-snap motion (man travel vs zone bump), and post-snap shell rotation.
+- One flagship night broadcast stadium. Service worker shell: `v16-pro1`.
+- Tests: `node tests/v16-scoring.cjs`, `node tests/v16-coverages.cjs`, `node tests/playwright-v16.cjs`.

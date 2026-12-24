@@ -1,7 +1,7 @@
 /* v10: off-main-thread rep analysis. The audible EV table (M.evalPlay over the called play + every audible, each running
  * the engine's bestRead probe) and the protection table took 1–5 s of synchronous main-thread time; in v9 that ran 60 ms
  * after the snap and froze the game (clicks queued, no frames) right when the user threw. Now it runs here. */
-importScripts('data.js', 'playbook.js', 'protections.js', 'runplay.js', 'defense.js', 'loco.js', 'openness.js', 'engine.js', 'audible-ev.js', 'modes.js');
+importScripts('data.js', 'playbook.js', 'protections.js', 'runplay.js', 'defense.js', 'loco.js', 'openness.js', 'timers.js', 'coverages.js', 'motion.js', 'engine.js', 'audible-ev.js', 'modes.js');
 const M = self.QBModes;
 self.onmessage = (e) => {
   const { id, base, play, opts, mode, menu } = e.data;

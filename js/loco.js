@@ -136,7 +136,11 @@
     return { state: spd > 6 ? 'sprint' : 'shuffle', eyesOnQb, spd };
   }
 
-  const api = { RATINGS, ratingsOf, posKey, topSpeed, accel, brake, cutSpeed, buildPhysicsPath, moveState };
+  function tierScale(tier) {
+    return { youth: 0.82, hs: 0.90, rookie: 0.90, college: 1, starter: 1, pro: 1.12 }[tier] || 1;
+  }
+
+  const api = { RATINGS, ratingsOf, posKey, topSpeed, accel, brake, cutSpeed, buildPhysicsPath, moveState, tierScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QBLoco = api;
 })(typeof window !== 'undefined' ? window : globalThis);
