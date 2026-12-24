@@ -29,8 +29,9 @@
     <select id="difficulty" title="Difficulty">
       <option value="youth">Youth</option><option value="rookie">High School</option><option value="starter" selected>College</option><option value="pro">Pro</option>
     </select>
-    <button id="q-det" class="ghost tiny qt" title="Detailed calls (family + variant)">Detail</button>
-    <button id="view-btn" class="ghost" title="Toggle coach view (C)">Coach view</button>
+    <button id="q-det" class="ghost tiny qt" title="Detailed calls (family + variant)" hidden>Detail</button>
+    <button id="view-btn" class="ghost" title="Toggle coach view (C)">Coach</button>
+    <span id="pad-chip" hidden></span>
     <div class="stat">SIM avg <b id="avg">—</b></div>
     <div class="stat">Streak <b id="streak">0</b></div>
   </div>
@@ -95,6 +96,7 @@
   <div id="hist-body"></div>
   <label class="setting"><input type="checkbox" id="opt-detailed"> Detailed coverage calls (family + variant) <button id="opt-detailed-auto" class="ghost tiny">auto by difficulty</button></label>
   <label class="setting"><input type="checkbox" id="routes-pro"> Allow ROUTES preview at Pro</label>
+  <label class="setting"><input type="checkbox" id="opt-quiz"> Optional pre-snap quiz (coverage / pressure / protection) — off by default</label>
   <button id="reset-btn" class="ghost small">Clear history</button>
 </section>
 
@@ -106,23 +108,27 @@
   <label class="setting">Camera <select id="cam-sel"><option value="pulled">Pulled-back (default)</option><option value="classic">Classic QB view (v3/v4)</option><option value="eye">QB eye level (realistic)</option></select></label>
   <label class="setting">Stadium <select id="set-stadium"><option value="bowl">Outdoor Bowl</option><option value="dome">Indoor Dome</option><option value="hs">High School</option></select></label>
   <label class="setting">Graphics <select id="gfx-sel"><option value="auto">Auto (adaptive)</option><option value="high">High</option><option value="low">Low</option></select> <small id="gfx-note"></small></label>
+  <label class="setting"><input type="checkbox" id="opt-quiz-menu"> Optional pre-snap quiz (off by default)</label>
   <div class="row" style="margin-top:8px"><button id="menu-custom" class="ghost">✎ Custom plays</button><button id="menu-progress" class="ghost">Progress</button></div>
 </section>
 
 <section id="designer" class="panel" hidden></section>
 
-<div id="help">Drag / ←→ scan · tap receiver or 1–4 throw · hold R routes · C coach view · P replay</div>
+<div id="help">SNAP · hold ROUTES · tap receiver = touch · hold = bullet · 1–5 · controller A snap / face buttons throw</div>
 
 <script src="js/data.js"></script>
 <script src="js/playbook.js"></script>
 <script src="js/protections.js"></script>
 <script src="js/runplay.js"></script>
 <script src="js/defense.js"></script>
+<script src="js/loco.js"></script>
+<script src="js/openness.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/reads.js"></script>
 <script src="js/audible-ev.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/grading.js"></script>
+<script src="js/gamepad.js"></script>
 <script src="js/customplay.js"></script>
 <script src="js/practice.js"></script>
 <script src="js/routeart.js"></script>

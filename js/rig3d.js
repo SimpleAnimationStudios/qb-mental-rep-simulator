@@ -123,7 +123,9 @@ export function createRigKit(THREE, cfg) {
   }
 
   const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0 });
-  const helmetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28 });
+  const helmetMat = THREE.MeshPhysicalMaterial
+    ? new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.18 })
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28 });
   if (cfg.rim) [bodyMat, helmetMat].forEach((m) => { // cheap fresnel rim light for readability against the turf
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rim = 1.0 - saturate(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.55, 0.62, 0.75) * pow(rim, 3.0) * 0.38; }'); };
     m.customProgramCacheKey = () => 'rim';

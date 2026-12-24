@@ -7,6 +7,8 @@
   const Prot = root.QBProt || (typeof require !== 'undefined' ? require('./protections.js') : null);
   const req = (n) => { try { return typeof require !== 'undefined' ? require(n) : null; } catch (e) { return null; } };
   const Run = root.QBRun || (typeof require !== 'undefined' ? require('./runplay.js') : null);
+  const Loco = root.QBLoco || req('./loco.js');
+  const Open = root.QBOpen || req('./openness.js');
 
   // Tunable physics (yards / second). v12 feel: snappier game-sim pacing (docs/v12-feel.md).
   const WR_SPEED = 7.85;     // v12: slightly faster stems/breaks (was 7.4)
@@ -45,6 +47,35 @@
       return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f };
     };
   }
+  function buildRoutePath(start, route, dir, who) {
+    if (Loco && Loco.buildPhysicsPath) return Loco.buildPhysicsPath(start, route, dir, who);
+    return buildPath(start, route, dir);
+  }
+
+  /** Authentic pre-snap CB leverage / depth tells the QB reads. */
+  function applyCoverageTells(sim) {
+    const v = (sim.cov && sim.cov.variant) || '', shell = (sim.cov && sim.cov.shell) || '';
+    sim.defense.forEach((d) => {
+      if (!/^CB/.test(d.id) || d.sx0 == null) return;
+      const left = d.id === 'CB1';
+      let dx = 0, dy = null;
+      if (v === 'C2_ZONE' || v === 'C2_TAMPA') { dx = left ? -1.15 : 1.15; dy = 4.1; d.tell = 'outside shade · squat'; d.eyes0 = 'qb'; }
+      else if (v === 'C2_MAN') { dx = left ? 0.95 : -0.95; dy = 1.25; d.tell = 'inside shade · press'; d.eyes0 = 'man'; }
+      else if (shell === 'C4' || v === 'C4_QTR' || v === 'C4_PALMS' || v === 'C4_C6') { dx = left ? -0.15 : 0.15; dy = 7.6; d.tell = 'off / even'; d.eyes0 = 'qb'; }
+      else if (shell === 'C3') { dx = left ? -0.35 : 0.35; dy = 7.1; d.tell = 'off · bail'; d.eyes0 = 'qb'; }
+      else if (shell === 'C1' || shell === 'C0') { d.tell = d.sy0 <= 2.2 ? 'press man' : 'off man'; d.eyes0 = 'man'; return; }
+      else return;
+      if (dy != null) {
+        const r = sim.refs[left ? 'L1' : 'R1'];
+        if (r) { d.x = r.x + dx; d.y = Math.max(0.8, r.y + dy); d.sx = d.sx0 = d.x; d.sy = d.sy0 = d.y; }
+      }
+    });
+    sim.defense.forEach((d) => {
+      const man = d.job && (d.job.type === 'man' || (d.job0 && d.job0.type === 'man'));
+      d.eyes = d.eyes0 || (man ? 'man' : 'qb');
+      d.moveState = 'idle';
+    });
+  }
 
   /** Map receivers to refs: L1,L2 (outside-in left), R1,R2,R3 (outside-in right), B (back). */
   function computeRefs(players) {
@@ -81,8 +112,9 @@
       const spec = (play.routes || {})[id];
       const route = resolveRoute(spec);
       const p = { id, label: id, x, y, sx0: x, sy0: y, route, dir };
-      p.posAt = buildPath({ x, y }, route, dir);
+      p.posAt = buildRoutePath({ x, y }, route, dir, p);
       p.basePosAt = p.posAt;
+      p.ratings = Loco ? Loco.ratingsOf(p) : null;
       p.read = route.block ? -1 : (play.progression || []).indexOf(id);
       return p;
     });
@@ -136,19 +168,33 @@
       } else if (bk.mode === 'checkRelease' || bk.mode === 'chip') {
         const delay = bk.mode === 'chip' ? 0.9 : 0.6;
         const rt = { ...pl.route, delay: Math.max(pl.route.delay || 0, delay) };
-        pl.route = rt; pl.posAt = buildPath({ x: pl.sx0, y: pl.sy0 }, rt, pl.dir); pl.checked = bk.mode;
+        pl.route = rt; pl.posAt = buildRoutePath({ x: pl.sx0, y: pl.sy0 }, rt, pl.dir, pl); pl.checked = bk.mode;
       }
     });
     if (P.rb && P.rb.mode === 'release' && P.rb.quick) {
       const rb = sim.offense.find((p) => p.id === 'RB');
-      if (rb && rb.read >= 0) { const rt = { ...rb.route, delay: 0 }; rb.route = rt; rb.posAt = buildPath({ x: rb.sx0, y: rb.sy0 }, rt, rb.dir); }
+      if (rb && rb.read >= 0) { const rt = { ...rb.route, delay: 0 }; rb.route = rt; rb.posAt = buildRoutePath({ x: rb.sx0, y: rb.sy0 }, rt, rb.dir, rb); }
     }
     // HOT / sight adjust: if a rusher is unblocked, the slots convert to hot slants.
     if (P.hot && prot.free.some((r) => r.arrive < 2.3)) {
-      ['L2', 'R2'].forEach((k) => { const p = sim.refs[k]; if (!p || p.kept || p.read < 0) return; p.route = D.ROUTES.hotSlant; p.posAt = buildPath({ x: p.sx0, y: p.sy0 }, p.route, p.dir); p.hotAdjust = true; });
+      ['L2', 'R2'].forEach((k) => { const p = sim.refs[k]; if (!p || p.kept || p.read < 0) return; p.route = D.ROUTES.hotSlant; p.posAt = buildRoutePath({ x: p.sx0, y: p.sy0 }, p.route, p.dir, p); p.hotAdjust = true; });
     }
     sim.rushers = prot.rushers;
     sim.sackTime = play.sackTime ? play.sackTime * (opts.pocketMul || 1) : prot.sackTime;
+    applyCoverageTells(sim);
+    // Press / jam: a CB within 1.35 yd of his man at the snap delays the release.
+    sim.offense.forEach((p) => {
+      if (p.kept || (p.route && p.route.block)) return;
+      let jam = 0;
+      sim.defense.forEach((d) => {
+        if (!d.job || d.job.type !== 'man') return;
+        if (dist(d, p) < 1.35) jam = Math.max(jam, 0.18 + (1.35 - dist(d, p)) * 0.12);
+      });
+      if (jam > 0.05) {
+        const rt = { ...p.route, delay: (p.route.delay || 0) + jam };
+        p.route = rt; p.posAt = buildRoutePath({ x: p.sx0, y: p.sy0 }, rt, p.dir, p); p.jammed = jam;
+      }
+    });
     // Custom / audibled plays carry no authored read: probe one so timing + INT lateness are defined.
     if ((play.idealTime == null || !play.correct) && !opts._probe) {
       const br = bestRead(play, Object.assign({}, opts, { _probe: true }));
@@ -210,21 +256,27 @@
     const react = sim.opts && sim.opts.react != null ? sim.opts.react : 0.3, disc = sim.opts && sim.opts.disc != null ? sim.opts.disc : 0.8;
     const ti = sim.throwInfo, b = sim.ball;
     if (d.jit == null) { let hsh = 0; for (const ch of String(d.id)) hsh = (hsh * 31 + ch.charCodeAt(0)) % 997; d.jit = (hsh % 7) * 0.025 * (1.3 - disc); }
-    // 1) Break on the throw: once the ball is out and this defender has "seen" it (reaction delay + small per-player
-    //    jitter), anyone who can get there drives to the catch point; others take a pursuit angle to it.
+    // Eyes: zone / pattern-match keep the QB; man stays on the receiver until the ball is out.
+    const manEyes = j.type === 'man';
+    d.eyes = manEyes && !(ti && sim.phase === 'flight') ? 'man' : 'qb';
+    if (Loco) { const ms = Loco.moveState(d, sim.qb); d.moveState = ms.state; d.eyesOnQb = ms.eyesOnQb || d.eyes === 'qb'; }
+    // 1) See ball, play ball: zone defenders with eyes on the QB click-and-close faster than man defenders
+    //    whose backs are turned. No psychic breaks before the ball is actually out.
     const X = (typeof process !== 'undefined' && process.env.V9X) || '';
     let brk = null;
     if (ti && b && sim.phase === 'flight' && !X.includes('B')) {
-      const seen = t - ti.time - (react + (d.jit || 0));
+      const eyesQb = d.eyes === 'qb' || d.eyesOnQb;
+      const reactUse = (eyesQb ? react * 0.52 : react * 1.38) + (d.jit || 0);
+      const seen = t - ti.time - reactUse;
       if (seen > 0) {
         const dTo = dist(d, b.to), tLeft = Math.max(0.05, b.t0 + b.T - t);
         const mine = j.type === 'man' && sim.refs[j.ref] === b.target;
         const overHead = !j.deep && j.type !== 'man' && b.to.y > d.y + 4.5; // underneath players don't run down throws over their heads
-        if (mine || (!overHead && dTo < (j.type === 'man' ? 3 : BREAK_R))) { // man defenders have eyes on their man: only break if it's him (or right on top of it)
-          // flip the hips and locate the ball first (ramp), then drive; deep defenders come over the top, underneath
-          // defenders to the near hip — they arrive to contest, not to stand on the exact catch spot.
+        const reach = j.type === 'man' ? 3.2 : (eyesQb ? BREAK_R + 1.4 : BREAK_R);
+        if (mine || (!overHead && dTo < reach)) {
           const ux = (d.x - b.to.x) / (dTo || 1), uy = (d.y - b.to.y) / (dTo || 1), stand = j.deep ? 1.1 : 0.8;
-          brk = { aim: { x: b.to.x + ux * stand, y: b.to.y + uy * stand + (j.deep ? 0.4 : 0) }, w: clamp(seen / 0.35, 0, 1), v: mine ? DB_SPEED + 0.3 : DB_SPEED * BREAK_V * (j.deep ? 0.7 : 1.1) * (0.9 + 0.1 * disc) }; // deep-zone players are turning from a backpedal: slower to close
+          const closeV = mine ? DB_SPEED + 0.15 : DB_SPEED * (eyesQb ? BREAK_V + 0.18 : BREAK_V * 0.82) * (j.deep ? 0.7 : 1.1) * (0.9 + 0.1 * disc);
+          brk = { aim: { x: b.to.x + ux * stand, y: b.to.y + uy * stand + (j.deep ? 0.4 : 0) }, w: clamp(seen / (eyesQb ? 0.26 : 0.4), 0, 1), v: closeV };
           void tLeft;
         }
       }
@@ -397,8 +449,9 @@
   function snap(sim) { if (sim.phase === 'presnap') sim.phase = 'live'; }
 
   /** Throw to a receiver: lead him to where he'll be when the ball arrives. */
-  function throwTo(sim, id) {
+  function throwTo(sim, id, opt) {
     if (sim.phase !== 'live') return false;
+    opt = opt || {};
     const r = sim.offense.find((p) => p.id === id);
     // v10: EVERY eligible receiver (WR/TE/RB, in the progression or not, even one kept in to block) can be thrown to.
     if (!r) return false;
@@ -419,9 +472,12 @@
       sim.defense.forEach((d) => { d.sx = d.x; d.sy = d.y; if (d.job.type === 'rush' || d.job.type === 'blitz') d.job = { type: 'zone', x: d.x, y: d.y, r: 1 }; });
     }
     const from = { x: sim.qb.x, y: sim.qb.y };
+    const kind = opt.type === 'bullet' || opt.type === 'lob' ? opt.type : 'touch';
+    const spd = kind === 'bullet' ? BALL_SPEED * 1.28 : kind === 'lob' ? BALL_SPEED * 0.72 : BALL_SPEED;
     let T = 0.5, to;
-    for (let i = 0; i < 5; i++) { to = r.posAt(sim.t + T); T = dist(from, to) / BALL_SPEED + RELEASE; }
+    for (let i = 0; i < 5; i++) { to = r.posAt(sim.t + T); T = dist(from, to) / spd + RELEASE; }
     to = r.posAt(sim.t + T);
+    if (opt.lead) { to = { x: to.x + (opt.lead.x || 0) * 1.4, y: to.y + (opt.lead.y || 0) * 1.4 }; }
     // Pressure: rushers near the QB / pocket clock running out -> accuracy error.
     const mul = (sim.opts && sim.opts.intMul) || 1;
     let near = Infinity;
@@ -433,9 +489,11 @@
     const side = (sim.rng() - 0.5) * errMag * 0.8;
     to = { x: to.x + ux * along * errMag - uy * side, y: to.y + uy * along * errMag + ux * side };
     const miss = along > 0 && errMag > 0.6 ? 'sail' : along < 0 && errMag > 0.6 ? 'under' : null;
-    sim.ball = { from, to, t0: sim.t, T, f: 0, x: from.x, y: from.y, h: 2.2, target: r, arriveH: miss === 'sail' ? 2.2 + errMag * 0.5 : 1.3 };
+    const arriveH = miss === 'sail' ? 2.2 + errMag * 0.5 : kind === 'lob' ? 2.35 : kind === 'bullet' ? 1.12 : 1.3;
+    sim.ball = { from, to, t0: sim.t, T, f: 0, x: from.x, y: from.y, h: 2.2, target: r, arriveH, kind };
     const nd = nearestDefender(sim, r);
-    sim.throwInfo = { id, time: sim.t, late: sim.t - (isFinite(sim.play.idealTime) ? sim.play.idealTime : 1.6), sepAtThrow: nd.d, pressure, errMag, miss, offRead, kept: !!r.kept };
+    const open = Open ? Open.snapshot(sim, r) : { sep: nd.d, lane: 9, closing: 0, eyesOnQb: false };
+    sim.throwInfo = { id, time: sim.t, late: sim.t - (isFinite(sim.play.idealTime) ? sim.play.idealTime : 1.6), sepAtThrow: nd.d, pressure, errMag, miss, offRead, kept: !!r.kept, passType: kind, open };
     sim.intSurvive = 1;
     sim.phase = 'flight';
     return true;
@@ -464,8 +522,9 @@
     const yac = (r.route && r.route.yac) || 0;
     const yards = type === 'complete' ? Math.round(r.y + Math.min(d, 6) * 1.2 + yac * clamp(d / 4, 0.3, 1.1)) : 0;
     sim.phase = 'done';
+    const openCatch = Open ? Open.snapshot(sim, r) : { sep: dist(def || r, r) };
     sim.result = { type, yards, sepAtCatch: dist(def || r, r), defender: def && def.id, defLabel: def && def.label, cause, at: { x: b.to.x, y: b.to.y }, f: 1,
-      text: { complete: 'COMPLETE', incomplete: 'INCOMPLETE', interception: 'INTERCEPTED' }[type] };
+      text: { complete: 'COMPLETE', incomplete: 'INCOMPLETE', interception: 'INTERCEPTED' }[type], openCatch };
   }
 
   /** Probability the throw could have been picked (0..1), accumulated over flight + catch point. */
@@ -522,7 +581,7 @@
     return { pick, all: res, sackTime: sackT, ev: pick ? pick.ev : 0 };
   }
 
-  const api = { createSim, step, snap, throwTo, intRisk, ballHeight, probeWindows, bestRead, nearestDefender, dist, resolveRoute, FEEL: { WR_SPEED, DB_SPEED, ZONE_SPEED, DEEP_DROP, MAN_LAG, BALL_SPEED, RELEASE, ACC_UP, ACC_DN, BREAK_V } };
+  const api = { createSim, step, snap, throwTo, intRisk, ballHeight, probeWindows, bestRead, nearestDefender, dist, resolveRoute, applyCoverageTells, FEEL: { WR_SPEED, DB_SPEED, ZONE_SPEED, DEEP_DROP, MAN_LAG, BALL_SPEED, RELEASE, ACC_UP, ACC_DN, BREAK_V } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QBEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

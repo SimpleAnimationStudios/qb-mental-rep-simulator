@@ -505,3 +505,14 @@ Home → 🎯 Practice now builds a rep list:
 - Tests:
   - `node tests/routeart-unit.cjs` covers every play and custom specs: no errors, line/arrow/T-bar counts, no wobble, art stays on the engine path, and lines start at the feet.
   - `node tests/playwright-unlimited.cjs` (server on :8766) checks every mode/game type/session kind, waiting about 180 s of game time with no auto-snap. It also checks that the old `'off'` key is removed, there is no ∞ chip or time control, there is no HUD overflow on desktop/phone/landscape, and the ROUTES overlay builds and paints for every play.
+
+## v15 — Mental reps, live-openness grading, Madden-style movement
+
+- **Default flow is mental reps.** See the formation, hold ROUTES, SNAP, read the defense live, throw, get a concise grade, Next rep. Coverage / pressure / protection forms are not required. The optional pre-snap quiz lives in Settings and is **off** by default (`pocketiq3d.quizMode`).
+- **Live-openness grading (`js/openness.js`).** A throw is correct when the target is actually open at release and arrival: nearest-defender separation, closing speed, eyes on the QB, throwing-lane clearance, and the catch result. A wide-open non-primary receiver counts as a correct read. The textbook progression is shown as coaching context only. Tight windows, lurking underneath defenders, sacks and turnovers still grade as mistakes, with who was open instead.
+- **Locomotion (`js/loco.js`).** Position ratings (SPD/ACC/AGI/RTE/MCV) drive acceleration, plant-and-cut breaks, and burst out of the cut. Press/jam delays the release. Defenders expose backpedal / crossover / hip-flip / sprint states. Zone defenders with eyes on the QB click-and-close faster than man defenders with their backs turned.
+- **Pre-snap tells.** Cover 2 Zone corners show outside shade; Cover 2 Man shows inside shade; Cover 4 is off/even.
+- **Broadcast presentation.** ACES filmic + sRGB, procedural PMREM stadium environment, PCF shadows, pixel ratio capped at 1.5, mowed turf bands, clearcoat helmets, minimal HUD.
+- **Controls.** Tap a receiver for a touch/lob, hold for a bullet. Keyboard 1–5. Gamepad API (`js/gamepad.js`) maps Xbox A/B/X/Y/RB and PlayStation Cross/Circle/Square/Triangle/R1, LT/L2 for routes, sticks for lead and camera.
+- Service worker shell: `v15-madden1`. New runtime files `js/loco.js`, `js/openness.js`, `js/gamepad.js` are precached.
+- Tests: `node tests/v15-openness.cjs`, `node tests/gamepad-unit.cjs`, `node tests/playwright-v15.cjs` (desktop 1280×800, portrait, landscape).

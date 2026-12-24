@@ -19,7 +19,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // ---------- persistent profile ----------
-  const blank = () => ({ v: 1, rating: 50, unlocked: ['youth', 'hs'], level: 'hs', sessions: [], ach: {}, days: [], daily: {}, quiz: { right: 0, total: 0 }, prefs: { mode: null, playset: 'all', scored: true, gameType: 'call' } });
+  const blank = () => ({ v: 1, rating: 50, unlocked: ['youth', 'hs'], level: 'hs', sessions: [], ach: {}, days: [], daily: {}, quiz: { right: 0, total: 0 }, prefs: { mode: null, playset: 'all', scored: true, gameType: 'read' } });
   function load() { try { const p = JSON.parse(localStorage.getItem(KEY)); return p && p.v === 1 ? Object.assign(blank(), p) : blank(); } catch (e) { return blank(); } }
   function save() { localStorage.setItem(KEY, JSON.stringify(P)); }
   let P = load();
@@ -159,16 +159,17 @@
   function showHome() {
     closeSheet(); let h = $('pi-home'); if (!h) { h = el('div'); h.id = 'pi-home'; document.body.appendChild(h); }
     const mode = P.prefs.mode || M.getMode(); P.prefs.mode = mode;
-    if (!P.prefs.gameType) P.prefs.gameType = 'call';
-    const gt = P.prefs.gameType === 'read' ? 'read' : 'call';
+    const quiz = localStorage.getItem('pocketiq3d.quizMode') === 'on';
+    P.prefs.gameType = quiz ? 'call' : 'read';
+    const gt = P.prefs.gameType;
     try { localStorage.setItem('pocketiq3d.gameType', gt); } catch (e) {}
     const last = P.sessions.filter((s) => s.scored).slice(-1)[0];
     const ps = playsets(), nSc = P.sessions.filter((s) => s.scored).length, R = Math.round(P.rating), C = 2 * Math.PI * 52;
     const stad = (window.__stadium && window.__stadium()) || 'bowl', ST = window.__STADIUMS || { bowl: 'Outdoor Bowl', dome: 'Indoor Dome', hs: 'High School' };
     const MI = { normal: '🏈', passing: '🎯', running: '🏃', rpo: '⚡', redzone: '🔥', twomin: '⏱', blitz: '💥' };
-    const gtLabel = gt === 'read' ? 'Just read' : 'Call it';
+    const gtLabel = gt === 'read' ? 'Mental reps' : 'Pre-snap quiz';
     // v12 home: hero → Game Type → Mode+Level → Session/Stadium → secondary tiles → utilities
-    h.innerHTML = `<div class="wrap v12"><div class="pi-top"><div class="pi-logo">POCKET<b>IQ</b></div><div class="pi-sub">Read the defense · make the call · deliver on time</div></div>
+    h.innerHTML = `<div class="wrap v12"><div class="pi-top"><div class="pi-logo">POCKET<b>IQ</b></div><div class="pi-sub">See the look · snap · read it live · throw the open man</div></div>
     <section class="pi-hero pi-hero-v12"><div class="pi-ringwrap" title="Pocket IQ rating"><svg viewBox="0 0 120 120" class="pi-ring"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" stroke-dasharray="${(C * R / 99).toFixed(1)} ${C.toFixed(1)}"/></svg><div class="pi-rating" id="pi-rating">${R}</div><div class="pi-rlbl">POCKET IQ</div></div>
       <div class="pi-herotxt"><div class="pi-small">${nSc} scored sessions${last ? ` · last ${last.avg}` : ''} · ${dayStreak()} day streak 🔥</div>
       <button class="pi-play" id="pi-play">▶ PLAY</button>
@@ -176,10 +177,10 @@
       <div class="pi-chartwrap">${chart(P.sessions.filter((s) => s.scored).slice(-20))}</div></section>
 
     <section class="pi-setup pi-setup-v12">
-      <div class="pi-lbl">Game type</div>
+      <div class="pi-lbl">Rep flow</div>
       <div class="pi-gametypes" id="pi-gametypes">
-        <button class="pi-gtype${gt === 'call' ? ' on' : ''}" data-gt="call"><b>Call it</b><span>Predict coverage &amp; pressure, then throw. Scored on ID + read + timing.</span></button>
-        <button class="pi-gtype${gt === 'read' ? ' on' : ''}" data-gt="read"><b>Just read</b><span>No predictions — throw the right receiver vs the look. Graded on read, timing &amp; result.</span></button>
+        <button class="pi-gtype${gt === 'read' ? ' on' : ''}" data-gt="read"><b>Mental reps</b><span>See the play, snap, read the defense live, throw the open receiver. Default.</span></button>
+        <button class="pi-gtype${gt === 'call' ? ' on' : ''}" data-gt="quiz"><b>Optional quiz</b><span>Adds coverage / pressure / protection calls. Off unless you turn it on in Settings.</span></button>
       </div>
 
       <div class="pi-row2">
@@ -210,7 +211,12 @@
     <p class="pi-small" style="margin-top:16px">Progress is stored only in this browser (local-only). Pocket IQ is an independent training sim.</p></div>`;
     h.querySelectorAll('[data-stadium]').forEach((b) => (b.onclick = () => { if (window.__setStadium) window.__setStadium(b.dataset.stadium); showHome(); }));
     const overHome = (id) => { const e = document.getElementById(id); if (e) e.classList.add('pi-overhome'); };
-    h.querySelectorAll('[data-gt]').forEach((b) => (b.onclick = () => { P.prefs.gameType = b.dataset.gt; try { localStorage.setItem('pocketiq3d.gameType', b.dataset.gt); } catch (e) {} save(); showHome(); }));
+    h.querySelectorAll('[data-gt]').forEach((b) => (b.onclick = () => {
+      const quiz = b.dataset.gt === 'quiz' || b.dataset.gt === 'call';
+      P.prefs.gameType = quiz ? 'call' : 'read';
+      try { localStorage.setItem('pocketiq3d.quizMode', quiz ? 'on' : 'off'); localStorage.setItem('pocketiq3d.gameType', P.prefs.gameType); } catch (e) {}
+      save(); showHome();
+    }));
     h.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { P.prefs.mode = b.dataset.mode; P.prefs.playset = 'all'; save(); showHome(); }));
     h.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { P.level = b.dataset.lv; save(); showHome(); }));
     h.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => { P.prefs.scored = b.dataset.sc === '1'; save(); showHome(); }));
@@ -235,7 +241,7 @@
   }
   function startSession(o) {
     const level = P.level, mode = P.prefs.mode || M.getMode(), ps = o.practice ? null : P.prefs.playset;
-    S.active = { scored: !!o.scored && !o.practice, practice: o.practice || null, run: null, level, mode, playset: ps, reps: [], at: new Date().toISOString(), gameType: P.prefs.gameType || 'call' };
+    S.active = { scored: !!o.scored && !o.practice, practice: o.practice || null, run: null, level, mode, playset: ps, reps: [], at: new Date().toISOString(), gameType: (localStorage.getItem('pocketiq3d.quizMode') === 'on' ? 'call' : 'read') };
     try { localStorage.setItem('pocketiq3d.gameType', S.active.gameType); } catch (e) {}
     applyCommon(mode, level);
     Q.setPoolFilter(ps && ps.startsWith('c:') ? (p) => p.name.replace(' (audible)', '') === ps.slice(2) : null);
@@ -285,6 +291,7 @@
     if (rec.type === 'run') whyTxt = g.readOk || (g.parts && g.parts['Run decision'] >= 35) ? 'Solid run decision.' : 'Check the box count next time.';
     else if (rec.result === 'interception' || rec.int) whyTxt = 'Ball went to the defense — tighter window or better read next rep.';
     else if (rec.result === 'sack') whyTxt = 'Pressure won — get the ball out or protect better.';
+    else if (g.live && g.live.why) whyTxt = g.live.why + (g.readOk && thrown && g.correct && thrown !== g.correct ? ` Textbook #1 is ${g.correct}.` : '');
     else if (g.readOk) whyTxt = thrown ? `Threw it to ${thrown} — the right idea.` : 'Good decision.';
     else if (g.correct) whyTxt = thrown ? `You threw ${thrown}; the better answer was ${g.correct}.` : `Best answer was ${g.correct}.`;
     else whyTxt = 'Rep complete.';
@@ -302,13 +309,16 @@
       const readCls = g.readOk ? 'ok' : 'bad';
       const readTxt = rec.type === 'run'
         ? (g.parts && g.parts['Run decision'] >= 35 ? 'Hand-off matched the look.' : 'Run fit was off for this front/box.')
-        : (g.correct
-          ? (g.readOk ? `Threw <b>${esc(thrown || g.correct)}</b> — correct.` : `Best read was <b>${esc(g.correct)}</b>${thrown ? `; you threw <b>${esc(thrown)}</b>` : ''}.`)
-          : 'No clear best read tagged.');
-      const justRead = (localStorage.getItem('pocketiq3d.gameType') === 'read') || (S.active && S.active.gameType === 'read');
+        : (g.readOk
+          ? (thrown && g.correct && thrown !== g.correct
+            ? `Great read — <b>${esc(thrown)}</b> was open. Textbook #1 vs this look is <b>${esc(g.correct)}</b>.`
+            : `Threw <b>${esc(thrown || g.correct)}</b> — correct read.`)
+          : (g.live && g.live.why ? esc(g.live.why) + (g.correct ? ` Textbook #1 is <b>${esc(g.correct)}</b>.` : '')
+            : (g.correct ? `Best read was <b>${esc(g.correct)}</b>${thrown ? `; you threw <b>${esc(thrown)}</b>` : ''}.` : 'No clear best read tagged.')));
+      const justRead = localStorage.getItem('pocketiq3d.quizMode') !== 'on';
       const covCls = justRead ? '' : (g.covOk ? 'ok' : 'bad');
       const covTxt = justRead
-        ? `Look was <b>${esc(covName)}</b> (revealed — not graded in Just read).`
+        ? `Look was <b>${esc(covName)}</b> — revealed after the rep.`
         : (g.covOk ? `Nailed the family${g.varOk ? ' and variant' : ''}.` : `Coverage ID missed — it was <b>${esc(covName)}</b>.`);
       sec.innerHTML = justRead
         ? `<div class="sec"><h4>Best read</h4><p class="${readCls}">${readTxt}</p></div>
